@@ -1,5 +1,7 @@
 import asyncio
+import os
 
+from aiogram.filters import Command
 from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
@@ -21,6 +23,7 @@ from src.battle import attack_steps
 from src.characters import CHARACTER_CLASSES
 from src.factories import create_enemy, create_item, create_player
 from src.items import Weapon
+from src.item_data import ITEM_DATA
 
 router = Router()
 router.message.filter(F.chat.type == "private")
@@ -436,6 +439,7 @@ async def pve_analyze(callback: CallbackQuery):
     )
     await callback.answer()
 
+
 @router.callback_query(F.data == "pve:flee")
 async def pve_flee(callback: CallbackQuery, db: Database):
     user_id = callback.from_user.id
@@ -456,3 +460,105 @@ async def pve_flee(callback: CallbackQuery, db: Database):
         parse_mode="HTML",
     )
     await callback.answer()
+
+
+@router.message(Command("give"))
+async def admin_give_item(message: Message, db: Database):
+    admin_id = int(os.getenv("ADMIN_ID", 0))
+    if message.from_user.id != admin_id:
+        return  # Игнорируем команду от обычных игроков
+
+    parts = message.text.split()
+    if len(parts) != 3:
+        items_list = ", ".join(ITEM_DATA.keys())
+        await message.answer(
+            f"Формат: <code>/give @username item_id</code>\nДоступные предметы: <code>{items_list}</code>",
+            parse_mode="HTML",
+        )
+        return
+
+    _, target_username, item_id = parts
+    if item_id not in ITEM_DATA:
+        await message.answer(f"Предмет <code>{item_id}</code> не найден в ITEM_DATA.", parse_mode="HTML")
+        return
+
+    target_id, target_player = await db.load_player_by_username(target_username)
+    if not target_player:
+        await message.answer(f"Игрок {target_username} не найден в базе.")
+        return
+
+    # Ищем первый пустой слот в инвентаре
+    for i, slot in enumerate(target_player.inventory.slots):
+        if slot is None:
+            new_item = create_item(item_id)
+            target_player.inventory.slots[i] = new_item
+            await db.save_player(target_id, target_player)
+            await message.answer(
+                f"Предмет <b>{new_item.name}</b> выдан игроку <b>{target_player.name}</b> ({target_username}) в слот {i + 1}!",
+                parse_mode="HTML",
+            )
+            return
+
+    await message.answer(f"У игрока <b>{target_player.name}</b> забит весь инвентарь!", parse_mode="HTML")
+
+
+@router.message(Command("msg"))
+async def admin_send_message(message: Message, db: Database):
+    admin_id = int(os.getenv("ADMIN_ID", 0))
+    if message.from_user.id != admin_id:
+        return
+
+    # Разбиваем сообщение на 3 части: "/msg", "@username", "весь остальной текст"
+    parts = message.text.split(maxsplit=2)
+    if len(parts) < 3:
+        await message.answer(
+            "Формат: <code>/msg @username Текст сообщения</code>",
+            parse_mode="HTML",
+        )
+        return
+
+    _, target_username, text_to_send = parts
+    target_id, target_player = await db.load_player_by_username(target_username)
+
+    if not target_player:
+        await message.answer(f"Игрок {target_username} не найден в базе.")
+        return
+
+    try:
+        await message.bot.send_message(
+            target_id,
+            f"<b>Сообщение от создателя игры:</b>\n\n{text_to_send}",
+            parse_mode="HTML",
+        )
+        await message.answer(f"Сообщение успешно отправлено игроку <b>{target_player.name}</b> ({target_username}).", parse_mode="HTML")
+    except Exception as e:
+        await message.answer(f"Не удалось отправить (возможно, игрок заблокировал бота): {e}")
+
+
+@router.message(Command("broadcast"))
+async def admin_broadcast(message: Message, db: Database):
+    admin_id = int(os.getenv("ADMIN_ID", 0))
+    if message.from_user.id != admin_id:
+        return
+
+    parts = message.text.split(maxsplit=1)
+    if len(parts) < 2:
+        await message.answer("Формат: <code>/broadcast Текст объявления для всех игроков</code>", parse_mode="HTML")
+        return
+
+    text_to_send = parts[1]
+    player_ids = await db.get_all_player_ids()
+
+    sent_count = 0
+    for uid in player_ids:
+        try:
+            await message.bot.send_message(
+                uid,
+                f"<b>Объявление:</b>\n\n{text_to_send}",
+                parse_mode="HTML",
+            )
+            sent_count += 1
+        except Exception:
+            pass  # Если кто-то заблокировал бота, просто пропускаем
+
+    await message.answer(f"Рассылка завершена. Доставлено: {sent_count} из {len(player_ids)}.")

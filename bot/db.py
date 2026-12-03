@@ -109,3 +109,8 @@ class Database:
             if not row:
                 return None, None
             return row["telegram_id"], self._deserialize_character(row["character_data"])
+
+    async def get_all_player_ids(self) -> list[int]:
+        async with self.pool.acquire() as conn:
+            rows = await conn.fetch("SELECT telegram_id FROM players")
+            return [row["telegram_id"] for row in rows]

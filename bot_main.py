@@ -8,6 +8,7 @@ from dotenv import load_dotenv
 from bot.db import Database
 from bot.group_pvp import group_router
 from bot.handlers import router
+from bot.middlewares import ConsoleLoggerMiddleware
 
 load_dotenv()
 
@@ -17,6 +18,8 @@ async def main():
 
     bot = Bot(token=os.getenv("BOT_TOKEN"))
     dp = Dispatcher()
+    dp.message.outer_middleware(ConsoleLoggerMiddleware())
+    dp.callback_query.outer_middleware(ConsoleLoggerMiddleware())
 
     db = Database(os.getenv("DB_DSN"))
     await db.connect()
