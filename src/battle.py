@@ -98,6 +98,88 @@ def try_counterattack(attacker, defender):
     return ""
 
 
+def attack_steps(attacker, defender) -> list[str]:
+    """
+    Выполняет атаку и возвращает список отдельных сообщений-этапов:
+    [объявление_атаки, результат_атаки] (+ ещё 2 блока, если была контратака).
+    """
+    steps = []
+
+    weapon_weight = 0
+    weapon_damage = 0
+    attack_power = attacker.strength
+    defense = defender.armor
+
+    if attacker.hands is not None:
+        weapon_weight = attacker.hands.weight
+        weapon_damage = attacker.hands.damage
+
+        if attacker.hands.damage_type == "magical":
+            attack_power = attacker.intelligence
+            defense = defender.resistance
+
+    accuracy = max(0, int(60 + (attacker.skill - defender.speed) * 5 + attacker.luck - weapon_weight + 0.5))
+    convert = 0
+    if accuracy > 100:
+        convert = (accuracy - 100) / 10
+        accuracy = 100
+
+    critical_chance = int((attacker.skill / max(defender.skill, 1)) * 3 + convert + attacker.luck + 0.5)
+
+    # Блок 1: Объявление атаки
+    steps.append(
+        f"<b>{attacker.name}</b> атакует!\n"
+        f"Меткость: {accuracy}% | Шанс крита: {critical_chance}%\n"
+        f"Сила удара: {attack_power + weapon_damage} | Защита врага: {defense}"
+    )
+
+    # Блок 2: Результат атаки
+    dice = random.randint(1, 100)
+    if dice <= accuracy:
+        critical_dice = random.randint(1, 100)
+        if critical_dice <= critical_chance:
+            header = f"<b>{attacker.name} в ярости! Сокрушительный критический удар!</b>"
+            attack_power *= 2
+        else:
+            header = "<b>Успешная атака!</b>"
+
+        damage = max(attack_power + weapon_damage - defense, 0)
+        defender.health -= damage
+
+        broken_text = ""
+        if attacker.hands is not None:
+            weapon_name = attacker.hands.name
+            if attacker.hands.use():
+                attacker.hands = None
+                broken_text = f"\nОружие «{weapon_name}» сломалось!"
+
+        steps.append(
+            f"{header}\n"
+            f"Нанесено урона: <b>{damage}</b>\n"
+            f"ОЗ {defender.name}: <b>{max(defender.health, 0)}/{defender.max_health}</b>{broken_text}"
+        )
+    else:
+        steps.append(
+            f"<b>Промах!</b>\n"
+            f"{defender.name} увернулся от атаки.\n"
+            f"ОЗ {defender.name}: <b>{defender.health}/{defender.max_health}</b>"
+        )
+
+    # Блоки 3 и 4: Контратака (если защитник жив)
+    if defender.health > 0:
+        chance = max(0, min(20 + (defender.speed - attacker.speed) * 5, 100))
+        health_percent = int(defender.health / (defender.max_health / 100) + 0.5)
+        chance = int(chance / 100 * health_percent + 0.5)
+
+        if random.randint(1, 100) <= chance:
+            counter_steps = attack_steps(defender, attacker)
+            # Помечаем первый блок контратаки
+            counter_steps[0] = f"<b>КОНТРАТАКА!</b>\n{counter_steps[0]}"
+            steps.extend(counter_steps[:2])
+
+    return steps
+
+
 def battle_loop(player, enemy):
     """
     Запускает консольный цикл сражения между игроком и противником.

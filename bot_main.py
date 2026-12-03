@@ -6,6 +6,7 @@ from aiogram import Bot, Dispatcher
 from dotenv import load_dotenv
 
 from bot.db import Database
+from bot.group_pvp import group_router
 from bot.handlers import router
 
 load_dotenv()
@@ -20,9 +21,9 @@ async def main():
     db = Database(os.getenv("DB_DSN"))
     await db.connect()
 
-    # Прокидываем объект db во все хендлеры автоматически
     dp["db"] = db
     dp.include_router(router)
+    dp.include_router(group_router)
 
     try:
         await dp.start_polling(bot)

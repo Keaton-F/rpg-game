@@ -16,15 +16,20 @@ class Database:
             await conn.execute("""
                 CREATE TABLE IF NOT EXISTS players (
                     telegram_id BIGINT PRIMARY KEY,
+                    username TEXT,
                     character_data JSONB NOT NULL
                 )
+            """)
+            # Если таблица была создана раньше без колонки username — аккуратно добавим её
+            await conn.execute("""
+                ALTER TABLE players ADD COLUMN IF NOT EXISTS username TEXT
             """)
 
     async def close(self):
         if self.pool:
             await self.pool.close()
 
-    async def save_player(self, telegram_id: int, character):
+    def _serialize_character(self, character) -> str:
         data = character.__dict__.copy()
 
         if character.hands is None:
@@ -43,18 +48,45 @@ class Database:
             "currency": character.inventory.currency,
         }
         data["type"] = character.__class__.__name__
+        return json.dumps(data, ensure_ascii=False)
 
-        json_str = json.dumps(data, ensure_ascii=False)
+    def _deserialize_character(self, raw_data):
+        data = json.loads(raw_data) if isinstance(raw_data, str) else raw_data
+        character_class = CHARACTER_CLASSES[data["type"]]
+        character = character_class.from_dict(data)
+        character.hands = create_item_from_data(data["hands"])
+        character.inventory.slots = [
+            create_item_from_data(item_data) for item_data in data["inventory"]["slots"]
+        ]
+        return character
+
+    async def save_player(self, telegram_id: int, character, username: str | None = None):
+        json_str = self._serialize_character(character)
+        clean_username = username.lower() if username else None
+
         async with self.pool.acquire() as conn:
             await conn.execute(
                 """
-                INSERT INTO players (telegram_id, character_data)
-                VALUES ($1, $2::jsonb)
+                INSERT INTO players (telegram_id, username, character_data)
+                VALUES ($1, $2, $3::jsonb)
                 ON CONFLICT (telegram_id)
-                DO UPDATE SET character_data = EXCLUDED.character_data
+                DO UPDATE SET
+                    character_data = EXCLUDED.character_data,
+                    username = COALESCE(EXCLUDED.username, players.username)
                 """,
                 telegram_id,
+                clean_username,
                 json_str,
+            )
+
+    async def update_username(self, telegram_id: int, username: str | None):
+        if not username:
+            return
+        async with self.pool.acquire() as conn:
+            await conn.execute(
+                "UPDATE players SET username = $1 WHERE telegram_id = $2",
+                username.lower(),
+                telegram_id,
             )
 
     async def load_player(self, telegram_id: int):
@@ -65,13 +97,15 @@ class Database:
             )
             if not row:
                 return None
+            return self._deserialize_character(row["character_data"])
 
-            data = json.loads(row["character_data"]) if isinstance(row["character_data"], str) else row["character_data"]
-
-            character_class = CHARACTER_CLASSES[data["type"]]
-            character = character_class.from_dict(data)
-            character.hands = create_item_from_data(data["hands"])
-            character.inventory.slots = [
-                create_item_from_data(item_data) for item_data in data["inventory"]["slots"]
-            ]
-            return character
+    async def load_player_by_username(self, username: str):
+        clean_username = username.lstrip("@").lower()
+        async with self.pool.acquire() as conn:
+            row = await conn.fetchrow(
+                "SELECT telegram_id, character_data FROM players WHERE username = $1",
+                clean_username,
+            )
+            if not row:
+                return None, None
+            return row["telegram_id"], self._deserialize_character(row["character_data"])

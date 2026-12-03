@@ -1,3 +1,5 @@
+import asyncio
+
 from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
@@ -15,12 +17,14 @@ from bot.keyboards import (
     main_menu_kb,
     sex_kb,
 )
-from src.battle import attack, try_counterattack
+from src.battle import attack_steps
 from src.characters import CHARACTER_CLASSES
 from src.factories import create_enemy, create_item, create_player
 from src.items import Weapon
 
 router = Router()
+router.message.filter(F.chat.type == "private")
+router.callback_query.filter(F.message.chat.type == "private")
 
 # Хранилище активных PvE-боёв: {telegram_id: dict}
 ACTIVE_BATTLES: dict[int, dict] = {}
@@ -41,19 +45,28 @@ def format_battle_hud(player, enemy, log_text: str = "") -> str:
     return header + (log_text if log_text else "Выбери действие:")
 
 
-async def finish_pve_turn_after_enemy(callback: CallbackQuery, db: Database, battle: dict, prefix_log: str):
-    """Выполняет ответный ход врага после действия игрока (атаки или закрытия инвентаря с действием)."""
+async def send_steps_sequentially(chat_id: int, bot, steps: list[str]):
+    for step in steps:
+        await bot.send_message(chat_id, step, parse_mode="HTML")
+        await asyncio.sleep(1.1)
+
+
+async def finish_pve_turn_after_enemy(callback: CallbackQuery, db: Database, battle: dict, prefix_steps: list[str]):
     user_id = callback.from_user.id
+    chat_id = callback.message.chat.id
+    bot = callback.bot
     player = battle["player"]
     enemy = battle["enemy"]
 
-    _, enemy_log = attack(enemy, player)
-    full_log = f"{prefix_log}\n\n{enemy_log}"
+    try:
+        await callback.message.delete()
+    except Exception:
+        pass
 
-    if player.health > 0:
-        counter_log = try_counterattack(enemy, player)
-        if counter_log:
-            full_log += f"\n{counter_log}"
+    await send_steps_sequentially(chat_id, bot, prefix_steps)
+
+    enemy_steps = attack_steps(enemy, player)
+    await send_steps_sequentially(chat_id, bot, enemy_steps)
 
     battle["exp"] += 2
 
@@ -61,18 +74,62 @@ async def finish_pve_turn_after_enemy(callback: CallbackQuery, db: Database, bat
         del ACTIVE_BATTLES[user_id]
         player.health = player.max_health
         await db.save_player(user_id, player)
-        await callback.message.edit_text(
-            f"{full_log}\n\n<b>{player.name} теряет сознание... Поражение!</b>\nЗдоровье восстановлено.",
+        await bot.send_message(
+            chat_id,
+            f"<b>{player.name} теряет сознание... Поражение!</b>\nЗдоровье восстановлено.",
             reply_markup=back_to_menu_kb(),
             parse_mode="HTML",
         )
         return
 
-    await callback.message.edit_text(
-        format_battle_hud(player, enemy, full_log),
+    await bot.send_message(
+        chat_id,
+        format_battle_hud(player, enemy, "Раунд завершён. Твой ход:"),
         reply_markup=battle_kb(),
         parse_mode="HTML",
     )
+
+
+@router.callback_query(F.data == "pve:attack")
+async def pve_attack(callback: CallbackQuery, db: Database):
+    user_id = callback.from_user.id
+    battle = ACTIVE_BATTLES.get(user_id)
+    if not battle:
+        await callback.answer("Бой уже завершён.", show_alert=True)
+        return
+
+    await callback.answer()
+    player = battle["player"]
+    enemy = battle["enemy"]
+
+    player_steps = attack_steps(player, enemy)
+    battle["exp"] += 10
+
+    if enemy.health <= 0:
+        try:
+            await callback.message.delete()
+        except Exception:
+            pass
+
+        await send_steps_sequentially(callback.message.chat.id, callback.bot, player_steps)
+
+        del ACTIVE_BATTLES[user_id]
+        old_lvl = player.lvl
+        player.gain_exp(battle["exp"])
+        player.health = player.max_health
+        await db.save_player(user_id, player)
+
+        lvl_up_text = f"\n<b>Уровень повышен! ({old_lvl} -> {player.lvl})</b>" if player.lvl > old_lvl else ""
+        await callback.bot.send_message(
+            callback.message.chat.id,
+            f"<b>{enemy.name} повержен! Победа!</b>\n"
+            f"Получено опыта: +{battle['exp']}{lvl_up_text}\nЗдоровье восстановлено.",
+            reply_markup=back_to_menu_kb(),
+            parse_mode="HTML",
+        )
+        return
+
+    await finish_pve_turn_after_enemy(callback, db, battle, player_steps)
 
 
 # ==================== СТАРТ И СОЗДАНИЕ ПЕРСОНАЖА ====================
@@ -82,6 +139,7 @@ async def cmd_start(message: Message, state: FSMContext, db: Database):
     await state.clear()
     ACTIVE_BATTLES.pop(message.from_user.id, None)
     player = await db.load_player(message.from_user.id)
+    await db.update_username(message.from_user.id, message.from_user.username)
 
     if player:
         await message.answer(
@@ -127,7 +185,7 @@ async def process_class(callback: CallbackQuery, state: FSMContext, db: Database
     player = create_player(selected_class, data["name"], data["sex"])
     player.inventory.slots[0] = create_item("healing_potion")
 
-    await db.save_player(callback.from_user.id, player)
+    await db.save_player(callback.from_user.id, player, callback.from_user.username)
     await state.clear()
 
     await callback.message.edit_text(
@@ -209,7 +267,7 @@ async def inspect_slot(callback: CallbackQuery, db: Database):
         )
     else:
         details = (
-            f"📦 <b>{item.name}</b>\n"
+            f"<b>{item.name}</b>\n"
             f"Прочность: {item.durability}/{item.max_durability}\n"
         )
         if isinstance(item, Weapon):
@@ -294,7 +352,7 @@ async def use_or_equip_slot(callback: CallbackQuery, db: Database):
             battle = ACTIVE_BATTLES[user_id]
             battle["inv_action"] = False
             await callback.answer(f"+{restored} ОЗ!")
-            await finish_pve_turn_after_enemy(callback, db, battle, use_msg)
+            await finish_pve_turn_after_enemy(callback, db, battle, [use_msg])
         else:
             await db.save_player(user_id, player)
             await callback.answer(f"Восстановлено {restored} ОЗ!")
@@ -316,7 +374,7 @@ async def close_inventory(callback: CallbackQuery, db: Database):
         battle["inv_action"] = False
         hands = player.hands.name if player.hands else "голые руки"
         await finish_pve_turn_after_enemy(
-            callback, db, battle, f"{player.name} меняет снаряжение (в руках: <b>{hands}</b>)."
+            callback, db, battle, [f"{player.name} меняет снаряжение (в руках: <b>{hands}</b>)."]
         )
     else:
         await callback.message.edit_text(
@@ -348,44 +406,6 @@ async def start_pve(callback: CallbackQuery, db: Database):
     )
     await callback.answer()
 
-@router.callback_query(F.data == "pve:attack")
-async def pve_attack(callback: CallbackQuery, db: Database):
-    user_id = callback.from_user.id
-    battle = ACTIVE_BATTLES.get(user_id)
-    if not battle:
-        await callback.answer("Бой уже завершён.", show_alert=True)
-        return
-
-    player = battle["player"]
-    enemy = battle["enemy"]
-
-    _, player_log = attack(player, enemy)
-    if enemy.health > 0:
-        counter_log = try_counterattack(player, enemy)
-        if counter_log:
-            player_log += f"\n{counter_log}"
-
-    battle["exp"] += 10
-
-    if enemy.health <= 0:
-        del ACTIVE_BATTLES[user_id]
-        old_lvl = player.lvl
-        player.gain_exp(battle["exp"])
-        player.health = player.max_health
-        await db.save_player(user_id, player)
-
-        lvl_up_text = f"\n<b>Уровень повышен! ({old_lvl} → {player.lvl})</b>" if player.lvl > old_lvl else ""
-        await callback.message.edit_text(
-            f"{player_log}\n\n<b>{enemy.name} повержен! Победа!</b>\n"
-            f"Получено опыта: +{battle['exp']}{lvl_up_text}\nЗдоровье восстановлено.",
-            reply_markup=back_to_menu_kb(),
-            parse_mode="HTML",
-        )
-        await callback.answer("Победа!")
-        return
-
-    await finish_pve_turn_after_enemy(callback, db, battle, player_log)
-    await callback.answer()
 
 @router.callback_query(F.data == "pve:analyze")
 async def pve_analyze(callback: CallbackQuery):
@@ -400,7 +420,7 @@ async def pve_analyze(callback: CallbackQuery):
     e_wpn = f"{e.hands.name} ({e.hands.durability}/{e.hands.max_durability})" if e.hands else "Пусто"
 
     analysis = (
-        f"🔍 <b>АНАЛИЗ (Игрок vs Враг)</b>\n"
+        f"<b>АНАЛИЗ (Игрок vs Враг)</b>\n"
         f"Класс: {p.unit_class} vs {e.unit_class}\n"
         f"Ур: {p.lvl} vs {e.lvl} | ОЗ: {p.health}/{p.max_health} vs {e.health}/{e.max_health}\n"
         f"Сила: {p.strength} vs {e.strength} | Инт: {p.intelligence} vs {e.intelligence}\n"
@@ -431,7 +451,7 @@ async def pve_flee(callback: CallbackQuery, db: Database):
     await db.save_player(user_id, player)
 
     await callback.message.edit_text(
-        f"🏃 <b>{player.name}</b> покидает сражение.\nПолучено опыта: +{gained}\nЗдоровье восстановлено.",
+        f"<b>{player.name}</b> покидает сражение.\nПолучено опыта: +{gained}\nЗдоровье восстановлено.",
         reply_markup=back_to_menu_kb(),
         parse_mode="HTML",
     )
