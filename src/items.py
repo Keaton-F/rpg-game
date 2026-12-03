@@ -19,8 +19,7 @@ class Item:
         self.durability = max(self.durability - 1, 0)
 
         if self.durability == 0:
-            print(f"{self.name} был уничтожен")
-            return True
+            return f"{self.name} был уничтожен"
 
         return False
 

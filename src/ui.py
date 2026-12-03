@@ -140,14 +140,17 @@ def show_inventory(player, in_battle=False):
     """
     Открывает универсальное меню инвентаря персонажа.
 
-    Позволяет просматривать содержимое слотов, открывать информацию
-    о предметах, экипировать оружие и перемещать предмет из рук
-    в выбранный пустой слот.
+    В бою:
+    - Просмотр не тратит ход.
+    - Смена или снятие оружия фиксирует действие, позволяя продолжить
+      работу с инвентарём, но завершает ход при выходе из него.
+    - Использование расходуемого предмета (зелья) мгновенно завершает ход.
 
     Возвращает:
-        bool: True, если в бою было совершено действие,
-        расходующее ход. Иначе False.
+        bool: True, если ход игрока должен завершиться. Иначе False.
     """
+    action_taken = False
+
     while True:
         print("""
 ========================================
@@ -174,7 +177,7 @@ def show_inventory(player, in_battle=False):
         choice = input("Выбери ячейку: ")
 
         if choice == "6":
-            return False
+            return action_taken
 
         try:
             slot_number = int(choice)
@@ -190,20 +193,24 @@ def show_inventory(player, in_battle=False):
         item = player.inventory.slots[slot_index]
 
         if item is None:
-            turn_spent = handle_empty_slot(player, slot_index)
+            if handle_empty_slot(player, slot_index):
+                action_taken = True
         else:
-            turn_spent = show_item_details(player, slot_index)
+            result = show_item_details(player, slot_index)
 
-        if in_battle and turn_spent:
-            return True
+            if result == "used":
+                return True
+            if result == "equipped":
+                action_taken = True
 
 
 def show_item_details(player, slot_index):
     """
     Показывает характеристики предмета и доступные действия.
+
     Возвращает:
-        bool: True, если было совершено действие, расходующее ход.
-        Иначе False.
+        str | None: "equipped" при экипировке, "used" при использовании
+        расходуемого предмета, иначе None.
     """
     item = player.inventory.slots[slot_index]
 
@@ -240,14 +247,15 @@ def show_item_details(player, slot_index):
     if choice == "1":
         if isinstance(item, Weapon):
             equip_item(player, slot_index)
-            return True
+            return "equipped"
 
-        return use_item(player, slot_index)
+        if use_item(player, slot_index):
+            return "used"
 
-    if choice != "2":
+    elif choice != "2":
         print("Ошибка ввода: необходимо выбрать 1 или 2.")
 
-    return False
+    return None
 
 
 def use_item(player, slot_index):

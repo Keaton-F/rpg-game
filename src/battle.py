@@ -5,28 +5,8 @@ from src.ui import show_battle_analysis, show_inventory
 
 def attack(attacker, defender):
     """
-    Выполняет атаку одного персонажа на другого.
-
-    Тип атаки и используемые характеристики определяются оружием
-    в руках атакующего. Без оружия персонаж выполняет физическую атаку.
-
-    Физическая атака использует силу атакующего и броню противника.
-    Магическая атака использует интеллект атакующего и сопротивление
-    противника.
-
-    Вес оружия уменьшает меткость атаки, а урон оружия добавляется
-    к урону атакующего.
-
-    При успешной атаке оружие теряет единицу прочности. Если его
-    прочность достигает нуля, оружие уничтожается и убирается
-    из рук атакующего.
-
-    Аргументы:
-        attacker (Character): персонаж, который атакует.
-        defender (Character): персонаж, который получает удар.
-
-    Возвращает:
-        int: количество нанесённого урона.
+    Выполняет атаку одного персонажа на другого и возвращает
+    кортеж: (количество_урона, текстовый_лог_атаки).
     """
     weapon_weight = 0
     weapon_damage = 0
@@ -42,6 +22,7 @@ def attack(attacker, defender):
             defense = defender.resistance
 
     accuracy = int(60 + (attacker.skill - defender.speed) * 5 + attacker.luck - weapon_weight + 0.5)
+    accuracy = max(0, accuracy)
 
     convert = 0
 
@@ -49,27 +30,27 @@ def attack(attacker, defender):
         convert = (accuracy - 100) / 10
         accuracy = 100
 
-    critical_chance = int((attacker.skill / defender.skill) * 3 + convert + attacker.luck + 0.5)
+    critical_chance = int((attacker.skill / max(defender.skill, 1)) * 3 + convert + attacker.luck + 0.5)
 
     dice = random.randint(1, 100)
 
-    print(f"""
-{attacker.name} атакует!
-{"Меткость атакующего:":<25}{accuracy}%
-{"Шанс крит. попадания:":<25}{critical_chance}%
-{"Урон атакующего:":<25}{attack_power + weapon_damage}
-{"Защита противника:":<25}{defense}
-ОЗ {defender.name}: {defender.health}/{defender.max_health}
-""")
+    log = [
+        f"{attacker.name} атакует!",
+        f"{'Меткость атакующего:':<25}{accuracy}%",
+        f"{'Шанс крит. попадания:':<25}{critical_chance}%",
+        f"{'Урон атакующего:':<25}{attack_power + weapon_damage}",
+        f"{'Защита противника:':<25}{defense}",
+        f"ОЗ {defender.name}: {defender.health}/{defender.max_health}\n",
+    ]
 
     if dice <= accuracy:
         critical_dice = random.randint(1, 100)
 
         if critical_dice <= critical_chance:
-            print(f"{attacker.name} в ярости! Сокрушительная атака!")
+            log.append(f"{attacker.name} в ярости! Сокрушительная атака!")
             attack_power *= 2
         else:
-            print("Успешная атака!")
+            log.append("Успешная атака!")
 
         damage = max(
             attack_power + weapon_damage - defense,
@@ -78,101 +59,52 @@ def attack(attacker, defender):
 
         defender.health -= damage
 
+        broken_weapon_name = None
         if attacker.hands is not None:
-            destroyed = attacker.hands.use()
-
-            if destroyed:
+            weapon_name = attacker.hands.name
+            if attacker.hands.use():
                 attacker.hands = None
+                broken_weapon_name = weapon_name
 
-        print(f"""
-Нанесено урона: {damage}
-ОЗ {defender.name}: {max(defender.health, 0)}/{defender.max_health}
-""")
+        log.append(f"Нанесено урона: {damage}")
+        log.append(f"ОЗ {defender.name}: {max(defender.health, 0)}/{defender.max_health}")
+
+        if broken_weapon_name:
+            log.append(f"{broken_weapon_name} сломалось и было уничтожено!")
     else:
         damage = 0
+        log.append("Промах!")
+        log.append(f"{defender.name} увернулся от атаки, не получив никаких повреждений.")
+        log.append(f"ОЗ {defender.name}: {defender.health}/{defender.max_health}")
 
-        print(f"""
-Промах!
-{defender.name} увернулся от атаки, не получив никаких повреждений.
-ОЗ {defender.name}: {defender.health}/{defender.max_health}
-""")
-
-    return damage
+    return damage, "\n".join(log)
 
 
 def try_counterattack(attacker, defender):
     """
     Проверяет возможность контратаки защищающегося персонажа.
-
-    Базовый шанс контратаки зависит от разницы скорости между
-    защищающимся и атакующим персонажами. Чем выше скорость
-    защищающегося относительно атакующего, тем выше его шанс.
-
-    После этого шанс дополнительно уменьшается пропорционально
-    текущему здоровью защищающегося персонажа. Поэтому раненый
-    персонаж значительно реже способен выполнить контратаку.
-
-    При успешной проверке защищающийся атакует первоначального
-    атакующего.
-
-    Аргументы:
-        attacker (Character): персонаж, который совершил атаку.
-        defender (Character): персонаж, который получил атаку
-            и может выполнить контратаку.
-
-    Возвращает:
-        None: функция только выполняет контратаку при успешной проверке.
+    Возвращает текстовый лог контратаки или пустую строку.
     """
     chance = 20 + (defender.speed - attacker.speed) * 5
     chance = max(0, min(chance, 100))
 
     health_percent = int(defender.health / (defender.max_health / 100) + 0.5)
-
     chance = int(chance / 100 * health_percent + 0.5)
 
     if random.randint(1, 100) <= chance:
-        print(f"{defender.name} контратакует!")
-        attack(defender, attacker)
+        _, counter_log = attack(defender, attacker)
+        return f"\n{defender.name} контратакует!\n{counter_log}"
+
+    return ""
 
 
 def battle_loop(player, enemy):
     """
-    Запускает цикл сражения между игроком и противником.
-
-    В каждом ходу игрок может атаковать противника, открыть инвентарь,
-    посмотреть информацию о нём или сбежать.
-
-    После атаки игрока живой противник получает возможность
-    выполнить контратаку.
-
-    Затем живой противник атакует игрока. После этой атаки
-    игрок также получает возможность выполнить контратаку.
-
-    Анализ противника не расходует ход и после просмотра
-    возвращает игрока к выбору действия.
-
-    Просмотр инвентаря также не расходует ход, если игрок
-    не совершил действие с предметом.
-
-    Опыт за действия в бою сначала накапливается отдельно,
-    а затем начисляется игроку при завершении сражения.
-
-    При победе игрок получает весь накопленный боевой опыт.
-    При побеге накопленный опыт уменьшается вдвое.
-    При поражении накопленный опыт не начисляется.
-
-    После завершения боя здоровье игрока полностью восстанавливается.
-
-    Аргументы:
-        player (Character): персонаж игрока.
-        enemy (Character): противник.
-
-    Возвращает:
-        None: завершает бой после победы, поражения или побега.
+    Запускает консольный цикл сражения между игроком и противником.
     """
     battle_exp = 0
 
-    print(f"""
+    print(f"""\n\n\n\n\n
 ========================================
               НАЧАЛО БОЯ
 ========================================
@@ -197,10 +129,13 @@ def battle_loop(player, enemy):
         user_input = input("Выбери действие: ")
 
         if user_input == "1":
-            attack(player, enemy)
+            _, log = attack(player, enemy)
+            print("\n\n\n\n\n" + log)
 
             if enemy.health > 0:
-                try_counterattack(player, enemy)
+                counter_log = try_counterattack(player, enemy)
+                if counter_log:
+                    print(counter_log)
 
             battle_exp += 10
 
@@ -217,10 +152,13 @@ def battle_loop(player, enemy):
 
             input("\nНажми Enter, чтобы продолжить.")
 
-            attack(enemy, player)
+            _, enemy_log = attack(enemy, player)
+            print("\n\n\n\n\n" + enemy_log)
 
             if player.health > 0:
-                try_counterattack(enemy, player)
+                player_counter_log = try_counterattack(enemy, player)
+                if player_counter_log:
+                    print(player_counter_log)
 
             battle_exp += 2
 
@@ -241,10 +179,13 @@ def battle_loop(player, enemy):
 
             input("\nНажми Enter, чтобы продолжить.")
 
-            attack(enemy, player)
+            _, enemy_log = attack(enemy, player)
+            print("\n\n\n\n\n" + enemy_log)
 
             if player.health > 0:
-                try_counterattack(enemy, player)
+                player_counter_log = try_counterattack(enemy, player)
+                if player_counter_log:
+                    print(player_counter_log)
 
             battle_exp += 2
 

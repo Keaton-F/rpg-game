@@ -2,15 +2,15 @@
     "name": "Чубзик",
     "unit_class": "Мечник",
     "sex": "male",
-    "lvl": 2,
-    "exp": 43,
+    "lvl": 3,
+    "exp": 53,
     "health": 18,
     "max_health": 18,
-    "strength": 7,
+    "strength": 8,
     "intelligence": 2,
     "armor": 1,
     "resistance": 2,
-    "speed": 10,
+    "speed": 11,
     "skill": 10,
     "luck": 2,
     "constitution": 5,
@@ -26,12 +26,15 @@
     },
     "hands": {
         "id": "sword",
-        "durability": 25
+        "durability": 13
     },
     "inventory": {
         "slots": [
             null,
-            null,
+            {
+                "id": "healing_potion",
+                "durability": 3
+            },
             null,
             null,
             null
