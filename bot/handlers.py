@@ -6,21 +6,26 @@ from aiogram import F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from bot.db import Database
+from bot.group_pvp import ACTIVE_PVP
 from bot.keyboards import (
     back_to_menu_kb,
     battle_kb,
+    class_details_kb,
     classes_kb,
+    confirm_delete_kb,
     empty_slot_kb,
+    guide_classes_kb,
+    guide_menu_kb,
     inventory_kb,
     item_details_kb,
     main_menu_kb,
     sex_kb,
 )
 from src.battle import attack_steps
-from src.characters import CHARACTER_CLASSES
+from src.characters import CHARACTER_CLASSES, CLASS_DESCRIPTIONS, STARTING_WEAPONS
 from src.factories import create_enemy, create_item, create_player
 from src.items import Weapon
 from src.item_data import ITEM_DATA
@@ -153,7 +158,7 @@ async def cmd_start(message: Message, state: FSMContext, db: Database):
     else:
         await state.set_state(CreateHero.choosing_sex)
         await message.answer(
-            "Добро пожаловать в мир дуэлей!\nДля начала выбери пол персонажа:",
+            "Добро пожаловать, дорогой искатель приключений!\nДля начала выбери пол персонажа:",
             reply_markup=sex_kb(),
         )
 
@@ -163,7 +168,7 @@ async def process_sex(callback: CallbackQuery, state: FSMContext):
     sex = callback.data.split(":")[1]
     await state.update_data(sex=sex)
     await state.set_state(CreateHero.entering_name)
-    await callback.message.edit_text("Как зовут твоего героя? Введи имя в чат:")
+    await callback.message.edit_text("Как ты хочешь назвать своего персонажа? (Введи имя в чат)")
     await callback.answer()
 
 
@@ -179,7 +184,49 @@ async def process_name(message: Message, state: FSMContext):
     await message.answer(f"Отлично, <b>{name}</b>! Теперь выбери класс:", reply_markup=classes_kb(), parse_mode="HTML")
 
 
+def build_class_info_text(class_key: str) -> str:
+    cls = CHARACTER_CLASSES[class_key]
+    sample = cls("Герой")
+    desc = CLASS_DESCRIPTIONS.get(class_key, "Описание отсутствует.")
+    weapon_id = STARTING_WEAPONS.get(class_key)
+    weapon_name = ITEM_DATA[weapon_id]["name"] if weapon_id in ITEM_DATA else "Нет"
+
+    return (
+        f"<b>Класс: {sample.unit_class}</b>\n\n"
+        f"<i>{desc}</i>\n\n"
+        f"<b>Базовые характеристики:</b>\n"
+        f"ОЗ: {sample.max_health} | Сила: {sample.strength} | Инт: {sample.intelligence}\n"
+        f"Броня: {sample.armor} | Сопр: {sample.resistance}\n"
+        f"Скор: {sample.speed} | Навык: {sample.skill}\n"
+        f"Удача: {sample.luck} | Конст: {sample.constitution}\n"
+        f"Стартовое оружие: <b>{weapon_name}</b>"
+    )
+
+# Предпросмотр класса при создании персонажа
 @router.callback_query(CreateHero.choosing_class, F.data.startswith("class:"))
+async def preview_class_on_create(callback: CallbackQuery):
+    class_key = callback.data.split(":")[1]
+    text = build_class_info_text(class_key)
+    await callback.message.edit_text(
+        text,
+        reply_markup=class_details_kb(class_key, is_creating=True),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+# Возврат к списку классов при создании персонажа
+@router.callback_query(CreateHero.choosing_class, F.data == "class_back")
+async def back_to_class_choice(callback: CallbackQuery, state: FSMContext):
+    data = await state.get_data()
+    await callback.message.edit_text(
+        f"Отлично, <b>{data['name']}</b>! Выбери класс:",
+        reply_markup=classes_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+# Подтверждение выбора класса при создании персонажа
+@router.callback_query(CreateHero.choosing_class, F.data.startswith("class_confirm:"))
 async def process_class(callback: CallbackQuery, state: FSMContext, db: Database):
     class_key = callback.data.split(":")[1]
     data = await state.get_data()
@@ -422,16 +469,31 @@ async def pve_analyze(callback: CallbackQuery):
     p_wpn = f"{p.hands.name} ({p.hands.durability}/{p.hands.max_durability})" if p.hands else "Пусто"
     e_wpn = f"{e.hands.name} ({e.hands.durability}/{e.hands.max_durability})" if e.hands else "Пусто"
 
-    analysis = (
-        f"<b>АНАЛИЗ (Игрок vs Враг)</b>\n"
-        f"Класс: {p.unit_class} vs {e.unit_class}\n"
-        f"Ур: {p.lvl} vs {e.lvl} | ОЗ: {p.health}/{p.max_health} vs {e.health}/{e.max_health}\n"
-        f"Сила: {p.strength} vs {e.strength} | Инт: {p.intelligence} vs {e.intelligence}\n"
-        f"Броня: {p.armor} vs {e.armor} | Сопр: {p.resistance} vs {e.resistance}\n"
-        f"Скор: {p.speed} vs {e.speed} | Навык: {p.skill} vs {e.skill}\n"
-        f"Удача: {p.luck} vs {e.luck}\n"
-        f"Оружие: {p_wpn} vs {e_wpn}"
+    p_hp = f"{p.health}/{p.max_health}"
+    e_hp = f"{e.health}/{e.max_health}"
+
+    table = (
+        f"{'Параметр':<10} | {p.name:<10} | {e.name}\n"
+        f"{'-' * 34}\n"
+        f"{'Класс':<10} | {p.unit_class:<10} | {e.unit_class}\n"
+        f"{'Уровень':<10} | {p.lvl:<10} | {e.lvl}\n"
+        f"{'ОЗ':<10} | {p_hp:<10} | {e_hp}\n"
+        f"{'Сила':<10} | {p.strength:<10} | {e.strength}\n"
+        f"{'Интеллект':<10} | {p.intelligence:<10} | {e.intelligence}\n"
+        f"{'Броня':<10} | {p.armor:<10} | {e.armor}\n"
+        f"{'Сопр.':<10} | {p.resistance:<10} | {e.resistance}\n"
+        f"{'Скорость':<10} | {p.speed:<10} | {e.speed}\n"
+        f"{'Навык':<10} | {p.skill:<10} | {e.skill}\n"
+        f"{'Удача':<10} | {p.luck:<10} | {e.luck}"
     )
+
+    analysis = (
+        f"<b>АНАЛИЗ ПРОТИВНИКА</b>\n"
+        f"<pre>{table}</pre>\n"
+        f"Оружие {p.name}: <b>{p_wpn}</b>\n"
+        f"Оружие {e.name}: <b>{e_wpn}</b>"
+    )
+
     await callback.message.edit_text(
         format_battle_hud(p, e, analysis),
         reply_markup=battle_kb(),
@@ -562,3 +624,131 @@ async def admin_broadcast(message: Message, db: Database):
             pass  # Если кто-то заблокировал бота, просто пропускаем
 
     await message.answer(f"Рассылка завершена. Доставлено: {sent_count} из {len(player_ids)}.")
+
+# ==================== УДАЛЕНИЕ ПЕРСОНАЖА ====================
+
+@router.callback_query(F.data == "delete:ask")
+async def ask_delete_character(callback: CallbackQuery, db: Database):
+    user_id = callback.from_user.id
+    if user_id in ACTIVE_PVP or user_id in ACTIVE_BATTLES:
+        await callback.answer("Нельзя удалить персонажа во время активного боя!", show_alert=True)
+        return
+
+    player = await db.load_player(user_id)
+    if not player:
+        await callback.answer("Персонаж не найден.", show_alert=True)
+        return
+
+    await callback.message.edit_text(
+        f"Ты точно хочешь удалить персонажа <b>{player.name}</b> ({player.unit_class}, ур. {player.lvl})?\n"
+        f"Весь прогресс, уровень и предметы в инвентаре исчезнут безвозвратно.",
+        reply_markup=confirm_delete_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "delete:confirm")
+async def confirm_delete_character(callback: CallbackQuery, db: Database):
+    user_id = callback.from_user.id
+    if user_id in ACTIVE_PVP or user_id in ACTIVE_BATTLES:
+        await callback.answer("Нельзя удалить персонажа во время активного боя!", show_alert=True)
+        return
+
+    deleted = await db.delete_player(user_id)
+    if deleted:
+        await callback.message.edit_text(
+            "Персонаж успешно удалён.\nЧтобы создать нового героя, нажми /start."
+        )
+    else:
+        await callback.message.edit_text("Персонаж уже был удалён. Нажми /start для создания нового.")
+    await callback.answer()
+
+
+@router.message(Command("delete"))
+async def admin_delete_player(message: Message, db: Database):
+    admin_id = int(os.getenv("ADMIN_ID", 0))
+    if message.from_user.id != admin_id:
+        return
+
+    parts = message.text.split()
+    if len(parts) != 2:
+        await message.answer("Формат: <code>/delete @username</code>", parse_mode="HTML")
+        return
+
+    target_username = parts[1]
+    target_id, target_player = await db.load_player_by_username(target_username)
+
+    if not target_player:
+        await message.answer(f"Игрок {target_username} не найден в базе.")
+        return
+
+    if target_id in ACTIVE_PVP or target_id in ACTIVE_BATTLES:
+        await message.answer(f"Игрок <b>{target_player.name}</b> сейчас в бою. Дождись окончания сражения.", parse_mode="HTML")
+        return
+
+    await db.delete_player(target_id)
+    await message.answer(
+        f"Персонаж <b>{target_player.name}</b> ({target_username}) удалён из базы.",
+        parse_mode="HTML",
+    )
+
+# ==================== СПРАВОЧНИК ====================
+
+@router.callback_query(F.data == "guide")
+async def open_guide(callback: CallbackQuery):
+    await callback.message.edit_text(
+        "<b>СПРАВОЧНИК</b>\nВыбери интересующий раздел:",
+        reply_markup=guide_menu_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+@router.callback_query(F.data == "guide:classes")
+async def open_guide_classes(callback: CallbackQuery):
+    await callback.message.edit_text(
+        "<b>КЛАССЫ ПЕРСОНАЖЕЙ</b>\nНажми на класс, чтобы посмотреть его описание и базовые характеристики:",
+        reply_markup=guide_classes_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+@router.callback_query(F.data.startswith("guide:class:"))
+async def open_guide_class_details(callback: CallbackQuery):
+    class_key = callback.data.split(":")[2]
+    text = build_class_info_text(class_key)
+    await callback.message.edit_text(
+        text,
+        reply_markup=class_details_kb(class_key, is_creating=False),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+@router.callback_query(F.data == "guide:about")
+async def open_guide_about(callback: CallbackQuery):
+    about_text = (
+        "<b>О БОТЕ И МЕХАНИКАХ ИГРЫ</b>\n\n"
+        "Пошаговая дуэльная RPG\n\n"
+        "<b>Режимы игры:</b>\n"
+        "- <b>В личных сообщениях:</b> создание героя, управление инвентарём и тренировочные дуэли против ботов (PvE).\n"
+        "- <b>В групповых чатах:</b> текстовые PvP-дуэли против других игроков (команда <code>дуэль @username</code>).\n\n"
+        "<b>Объяснение параметров:</b>\n"
+        "- <b>Сила</b> является показателем мощи персонажа, она больше всего влияет на наносимый физический урон противнику.\n"
+        "- <b>Интеллект</b> определяет насколько персонаж понимает как устроена энергия мира, потому он, как и сила, влияет на наносимый урон, но уже магический.\n"
+        "- <b>Броня</b> может восприниматься как совокупность сразу нескольких факторов: Воин не просто облачён в свои доспехи - он учится использовать её правильно, поэтому этот параметр тоже растёт, хоть и зависит, во многом, от класса. Он уменьшает показатель физического урона.\n"
+        "- <b>Сопротивление</b> выполняет функцию брони, но теперь от магического урона. Однако, у высокого сопротивления будут и свои минусы - сопротивление не спрашивает, полезная ли магия, которую хотят применить, поэтому будет снижать исцеление от союзников в будущем.\n"
+        "- <b>Скорость</b> можно рассматривать как альтернативный способ защититься и бить сильнее - она влияет на уклонение и контратаку.\n"
+        "- <b>Навык</b> показывает умение персонажа правильно атаковать в бою. Чем выше будет этот параметр, тем более меткими будут атаки.\n"
+        "- <b>Удача</b> много на что влияет, однако её значение довольно незначительное.\n"
+        "- <b>Очки здоровья (ОЗ)</b> показывают состояние персонажа. Низкое здоровье может вызывать негативные эффекты!\n\n"
+        "<b>Немного о механике:</b>\n"
+        "В этой персонаж имеет довольно богатый набор характеристик, а ещё у него может быть оружие, которое тоже имеет свои параметры. Всего за один ход, персонаж в бою использует свою силу и урон оружия, чтобы нанести урон, который уменьшается бронёй противника. Меткость атаки определяется навыком, удачей, весом оружия и скоростью противника! При этом всём, после атаки, противник может контратаковать, если ему это позволяет здоровье и ловкость. Прокачивайте своего персонажа в боях, и тогда его характеристики станут лучше - следовательно, и поведение в бою ;)"
+    )
+    await callback.message.edit_text(
+        about_text,
+        reply_markup=InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="Назад", callback_data="guide")]]
+        ),
+        parse_mode="HTML",
+    )
+    await callback.answer()

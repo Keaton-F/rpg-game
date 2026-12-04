@@ -114,3 +114,11 @@ class Database:
         async with self.pool.acquire() as conn:
             rows = await conn.fetch("SELECT telegram_id FROM players")
             return [row["telegram_id"] for row in rows]
+
+    async def delete_player(self, telegram_id: int) -> bool:
+        async with self.pool.acquire() as conn:
+            result = await conn.execute(
+                "DELETE FROM players WHERE telegram_id = $1",
+                telegram_id,
+            )
+            return result == "DELETE 1"

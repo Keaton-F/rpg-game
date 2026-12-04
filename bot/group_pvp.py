@@ -108,12 +108,12 @@ async def challenge_player(message: Message, db: Database):
 
     parts = message.text.split()
     if len(parts) < 2 or not parts[1].startswith("@"):
-        await message.reply("Укажи соперника через @username. Пример: <code>дуэль @player</code>", parse_mode="HTML")
+        await message.reply("Укажи соперника через @username. Пример: <code>дуэль @юз_игрока</code>", parse_mode="HTML")
         return
 
     target_username = parts[1]
     if message.from_user.username and target_username.lstrip("@").lower() == message.from_user.username.lower():
-        await message.reply("Нельзя вызвать на дуэль самого себя.")
+        await message.reply("Твоя психика пока не в том состоянии, чтобы сражаться с самим собой~.")
         return
 
     challenger = await db.load_player(challenger_id)
@@ -161,11 +161,11 @@ async def respond_duel(message: Message, db: Database):
     challenger_id = req["challenger_id"]
 
     if message.text.lower() != "принять":
-        await message.answer("Вызов на дуэль отклонён.")
+        await message.answer("Игрок подавлен устрашающей аурой, и отказывается принимать бой.")
         return
 
     if is_busy(challenger_id) or is_busy(target_id):
-        await message.answer("Один из участников уже вступил в другой бой.")
+        await message.answer("Один из участников уже в бою.")
         return
 
     p1 = await db.load_player(challenger_id)
@@ -189,7 +189,7 @@ async def respond_duel(message: Message, db: Database):
     ACTIVE_PVP[target_id] = duel
 
     await message.answer(
-        format_pvp_hud(duel, "<b>Дуэль началась!</b> Оба бойца заблокированы от других вызовов до конца боя."),
+        format_pvp_hud(duel, "<b>Бой начинается!</b> Оба бойца заблокированы от других вызовов до конца боя."),
         parse_mode="HTML",
     )
 
@@ -269,15 +269,29 @@ async def pvp_analyze(message: Message):
     w1 = f"{p1.hands.name} ({p1.hands.durability}/{p1.hands.max_durability})" if p1.hands else "Пусто"
     w2 = f"{p2.hands.name} ({p2.hands.durability}/{p2.hands.max_durability})" if p2.hands else "Пусто"
 
+    p1_hp = f"{p1.health}/{p1.max_health}"
+    p2_hp = f"{p2.health}/{p2.max_health}"
+
+    table = (
+        f"{'Параметр':<10} | {p1.name:<10} | {p2.name}\n"
+        f"{'-' * 34}\n"
+        f"{'Класс':<10} | {p1.unit_class:<10} | {p2.unit_class}\n"
+        f"{'Уровень':<10} | {p1.lvl:<10} | {p2.lvl}\n"
+        f"{'ОЗ':<10} | {p1_hp:<10} | {p2_hp}\n"
+        f"{'Сила':<10} | {p1.strength:<10} | {p2.strength}\n"
+        f"{'Интеллект':<10} | {p1.intelligence:<10} | {p2.intelligence}\n"
+        f"{'Броня':<10} | {p1.armor:<10} | {p2.armor}\n"
+        f"{'Сопр.':<10} | {p1.resistance:<10} | {p2.resistance}\n"
+        f"{'Скорость':<10} | {p1.speed:<10} | {p2.speed}\n"
+        f"{'Навык':<10} | {p1.skill:<10} | {p2.skill}\n"
+        f"{'Удача':<10} | {p1.luck:<10} | {p2.luck}"
+    )
+
     text = (
         f"<b>АНАЛИЗ ДУЭЛЯНТОВ</b>\n"
-        f"{p1.name} vs {p2.name}\n"
-        f"Класс: {p1.unit_class} vs {p2.unit_class} | Ур: {p1.lvl} vs {p2.lvl}\n"
-        f"ОЗ: {p1.health}/{p1.max_health} vs {p2.health}/{p2.max_health}\n"
-        f"Сила: {p1.strength} vs {p2.strength} | Инт: {p1.intelligence} vs {p2.intelligence}\n"
-        f"Броня: {p1.armor} vs {p2.armor} | Сопр: {p1.resistance} vs {p2.resistance}\n"
-        f"Скор: {p1.speed} vs {p2.speed} | Навык: {p1.skill} vs {p2.skill}\n"
-        f"Оружие: {w1} vs {w2}"
+        f"<pre>{table}</pre>\n"
+        f"Оружие {p1.name}: <b>{w1}</b>\n"
+        f"Оружие {p2.name}: <b>{w2}</b>"
     )
     await message.reply(text, parse_mode="HTML")
 
@@ -292,7 +306,7 @@ async def pvp_surrender(message: Message, db: Database):
     await cleanup_duel_messages(message.bot, message.chat.id, duel, message)
     loser, _, winner_id = get_duel_actors(duel, user_id)
     end_text = await finish_pvp_duel(
-        db, duel, winner_id, user_id, f"<b>{loser.name}</b> признаёт поражение и покидает арену."
+        db, duel, winner_id, user_id, f"<b>{loser.name}</b> признаёт поражение!"
     )
     await message.answer(end_text, parse_mode="HTML")
 
@@ -328,8 +342,8 @@ async def pvp_inventory(message: Message, db: Database):
 
     lines.append(
         "\n<i>Команды:</i>\n"
-        "- <code>слот 1..5</code> — экипировать или использовать\n"
-        "- <code>убрать 1..5</code> — убрать оружие из рук в пустой слот\n"
+        "- <code>слот (номер_слота)</code> — экипировать или использовать\n"
+        "- <code>убрать (номер_слота)</code> — убрать оружие из рук в пустой слот\n"
         "- <code>закрыть</code> — выйти из инвентаря"
     )
     await message.reply("\n".join(lines), parse_mode="HTML")

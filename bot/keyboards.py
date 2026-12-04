@@ -9,6 +9,8 @@ def main_menu_kb() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="Дуэль с ботом (PvE)", callback_data="battle_pve")],
             [InlineKeyboardButton(text="Статистика", callback_data="stats")],
             [InlineKeyboardButton(text="Инвентарь", callback_data="inv:open")],
+            [InlineKeyboardButton(text="Справочник", callback_data="guide")],
+            [InlineKeyboardButton(text="Удалить персонажа", callback_data="delete:ask")],
         ]
     )
 
@@ -85,3 +87,52 @@ def empty_slot_kb(slot_index: int, has_hands: bool) -> InlineKeyboardMarkup:
         buttons.append([InlineKeyboardButton(text="Убрать оружие сюда", callback_data=f"inv:put:{slot_index}")])
     buttons.append([InlineKeyboardButton(text="Назад к слотам", callback_data="inv:open")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def confirm_delete_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Да, удалить навсегда", callback_data="delete:confirm")],
+            [InlineKeyboardButton(text="Отмена", callback_data="menu")],
+        ]
+    )
+
+
+def guide_menu_kb() -> InlineKeyboardMarkup:
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Классы", callback_data="guide:classes")],
+            [InlineKeyboardButton(text="О боте", callback_data="guide:about")],
+            [InlineKeyboardButton(text="В меню", callback_data="menu")],
+        ]
+    )
+
+
+def guide_classes_kb() -> InlineKeyboardMarkup:
+    buttons = []
+    row = []
+    for class_key, class_cls in CHARACTER_CLASSES.items():
+        ru_name = class_cls("").unit_class
+        row.append(InlineKeyboardButton(text=ru_name, callback_data=f"guide:class:{class_key}"))
+        if len(row) == 2:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+    buttons.append([InlineKeyboardButton(text="Назад", callback_data="guide")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def class_details_kb(class_key: str, is_creating: bool) -> InlineKeyboardMarkup:
+    if is_creating:
+        return InlineKeyboardMarkup(
+            inline_keyboard=[
+                [InlineKeyboardButton(text="Подтвердить выбор", callback_data=f"class_confirm:{class_key}")],
+                [InlineKeyboardButton(text="Назад к выбору класса", callback_data="class_back")],
+            ]
+        )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Назад к классам", callback_data="guide:classes")],
+        ]
+    )
