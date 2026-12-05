@@ -1,22 +1,13 @@
 import json
+import os
+from typing import Any
 
-from src.characters import CHARACTER_CLASSES
+from src.characters import CHARACTER_CLASSES, Character
 from src.factories import create_item_from_data
 
 
-def load_character():
-    """
-    Загружает персонажа из файла сохранения.
-
-    Читает данные из data/save.json, определяет сохранённый тип персонажа,
-    находит соответствующий класс в CHARACTER_CLASSES и восстанавливает
-    персонажа с помощью метода from_dict().
-
-    Возвращает:
-        Character | None: восстановленного персонажа или None,
-        если файл отсутствует, содержит некорректный JSON, имеет
-        неподходящий формат данных или содержит неизвестный тип персонажа.
-    """
+def load_character() -> Character | None:
+    """Загружает персонажа из локального JSON-файла для консольной версии игры."""
     try:
         with open("data/save.json", "r", encoding="utf-8") as file:
             character_data = json.load(file)
@@ -28,11 +19,9 @@ def load_character():
         character_class = CHARACTER_CLASSES[character_type]
 
         character = character_class.from_dict(character_data)
-
         character.hands = create_item_from_data(character_data["hands"])
 
         inventory_data = character_data["inventory"]
-
         character.inventory.slots = [create_item_from_data(item_data) for item_data in inventory_data["slots"]]
 
         return character
@@ -47,17 +36,10 @@ def load_character():
         return None
 
 
-def save_character(character):
-    """
-    Сохраняет состояние персонажа в файл data/save.json.
-
-    Преобразует атрибуты персонажа в словарь, добавляет информацию
-    о его классе и записывает полученные данные в формате JSON.
-
-    Аргументы:
-        character (Character): персонаж, состояние которого необходимо сохранить.
-    """
-    character_data = character.__dict__.copy()
+def save_character(character: Character) -> None:
+    """Сохраняет состояние персонажа в локальный файл data/save.json."""
+    os.makedirs("data", exist_ok=True)
+    character_data: dict[str, Any] = character.__dict__.copy()
 
     if character.hands is None:
         character_data["hands"] = None

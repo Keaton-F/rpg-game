@@ -1,13 +1,16 @@
 class Item:
+    """Базовый класс любого предмета (расходника или снаряжения)."""
+
     def __init__(
         self,
-        item_id,
-        name,
-        durability,
-        max_durability,
-        description,
-        heal=None,
-    ):
+        item_id: str,
+        name: str,
+        durability: int,
+        max_durability: int,
+        description: str,
+        heal: int | None = None,
+    ) -> None:
+        """Инициализирует базовые параметры предмета."""
         self.item_id = item_id
         self.name = name
         self.durability = durability
@@ -15,7 +18,8 @@ class Item:
         self.description = description
         self.heal = heal
 
-    def use(self):
+    def use(self) -> str | bool:
+        """Уменьшает прочность предмета на 1 и возвращает сообщение при поломке."""
         self.durability = max(self.durability - 1, 0)
 
         if self.durability == 0:
@@ -25,19 +29,22 @@ class Item:
 
 
 class Weapon(Item):
+    """Класс оружия с характеристиками урона, веса и дистанции боя."""
+
     def __init__(
         self,
-        item_id,
-        name,
-        durability,
-        max_durability,
-        description,
-        damage,
-        weight,
-        damage_type,
-        can_melee,
-        can_ranged,
-    ):
+        item_id: str,
+        name: str,
+        durability: int,
+        max_durability: int,
+        description: str,
+        damage: int,
+        weight: int,
+        damage_type: str,
+        can_melee: bool,
+        can_ranged: bool,
+    ) -> None:
+        """Инициализирует боевые параметры оружия."""
         super().__init__(
             item_id,
             name,
