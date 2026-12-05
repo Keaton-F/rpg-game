@@ -32,6 +32,27 @@ async def send_steps_sequentially(chat_id: int, bot: Bot, steps: list[str]) -> N
         await asyncio.sleep(1.1)
 
 
+async def handle_pve_victory(chat_id: int, bot: Bot, db: Database, user_id: int, battle: dict[str, Any]) -> None:
+    """Обрабатывает победу игрока в PvE: начисляет опыт, восстанавливает здоровье и сохраняет прогресс."""
+    player: Character = battle["player"]
+    enemy: Character = battle["enemy"]
+
+    ACTIVE_BATTLES.pop(user_id, None)
+    old_lvl = player.lvl
+    gains = player.gain_exp(battle["exp"])
+    player.health = player.max_health
+    await db.save_player(user_id, player)
+
+    lvl_up_text = format_level_up_table(player, old_lvl, gains)
+    await bot.send_message(
+        chat_id,
+        f"<b>{enemy.name} повержен! Победа!</b>\n"
+        f"Получено опыта: +{battle['exp']}{lvl_up_text}\nЗдоровье восстановлено.",
+        reply_markup=back_to_menu_kb(),
+        parse_mode="HTML",
+    )
+
+
 async def finish_pve_turn_after_enemy(
     callback: CallbackQuery, db: Database, battle: dict[str, Any], prefix_steps: list[str]
 ) -> None:
@@ -57,6 +78,7 @@ async def finish_pve_turn_after_enemy(
 
     battle["exp"] += 2
 
+    # Если враг добил игрока
     if player.health <= 0:
         ACTIVE_BATTLES.pop(user_id, None)
         player.health = player.max_health
@@ -67,6 +89,11 @@ async def finish_pve_turn_after_enemy(
             reply_markup=back_to_menu_kb(),
             parse_mode="HTML",
         )
+        return
+
+    # Если игрок добил врага контратакой во время его хода
+    if enemy.health <= 0:
+        await handle_pve_victory(chat_id, bot, db, user_id, battle)
         return
 
     await bot.send_message(
@@ -130,21 +157,7 @@ async def pve_attack(callback: CallbackQuery, db: Database) -> None:
             pass
 
         await send_steps_sequentially(callback.message.chat.id, callback.bot, player_steps)
-
-        ACTIVE_BATTLES.pop(user_id, None)
-        old_lvl = player.lvl
-        gains = player.gain_exp(battle["exp"])
-        player.health = player.max_health
-        await db.save_player(user_id, player)
-
-        lvl_up_text = format_level_up_table(player, old_lvl, gains)
-        await callback.bot.send_message(
-            callback.message.chat.id,
-            f"<b>{enemy.name} повержен! Победа!</b>\n"
-            f"Получено опыта: +{battle['exp']}{lvl_up_text}\nЗдоровье восстановлено.",
-            reply_markup=back_to_menu_kb(),
-            parse_mode="HTML",
-        )
+        await handle_pve_victory(callback.message.chat.id, callback.bot, db, user_id, battle)
         return
 
     await finish_pve_turn_after_enemy(callback, db, battle, player_steps)

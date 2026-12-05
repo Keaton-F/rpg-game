@@ -57,7 +57,7 @@ def attack(attacker, defender):
             0,
         )
 
-        defender.health -= damage
+        defender.health = max(defender.health - damage, 0)
 
         broken_weapon_name = None
         if attacker.hands is not None:
@@ -144,7 +144,7 @@ def attack_steps(attacker, defender) -> list[str]:
             header = "<b>Успешная атака!</b>"
 
         damage = max(attack_power + weapon_damage - defense, 0)
-        defender.health -= damage
+        defender.health = max(defender.health - damage, 0)
 
         broken_text = ""
         if attacker.hands is not None:
