@@ -1,0 +1,193 @@
+from aiogram import F, Router
+from aiogram.types import CallbackQuery
+
+from bot.db import Database
+from bot.handlers.profile import show_menu
+from bot.handlers.pve import battle_kb, finish_pve_turn_after_enemy, format_battle_hud
+from bot.keyboards import empty_slot_kb, inventory_kb, item_details_kb
+from bot.state import ACTIVE_BATTLES
+from src.characters import Character
+from src.items import Weapon
+
+router = Router()
+
+
+async def get_current_player(user_id: int, db: Database) -> Character | None:
+    """Возвращает объект персонажа из активного PvE-боя или загружает его из БД."""
+    if user_id in ACTIVE_BATTLES:
+        player: Character = ACTIVE_BATTLES[user_id]["player"]
+        return player
+    return await db.load_player(user_id)
+
+
+@router.callback_query(F.data == "inv:open")
+async def open_inventory(callback: CallbackQuery, db: Database) -> None:
+    """Открывает список слотов инвентаря персонажа."""
+    if not callback.message:
+        return
+
+    player = await get_current_player(callback.from_user.id, db)
+    if not player:
+        return
+
+    hands = player.hands.name if player.hands else "Пусто"
+    text = (
+        f"<b>ИНВЕНТАРЬ</b>\n"
+        f"ОЗ: {player.health}/{player.max_health}\n"
+        f"В руках: <b>{hands}</b>\n"
+        f"Деньги: {player.inventory.currency}\n\n"
+        f"Выбери ячейку:"
+    )
+    await callback.message.edit_text(text, reply_markup=inventory_kb(player), parse_mode="HTML")
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("inv:slot:"))
+async def inspect_slot(callback: CallbackQuery, db: Database) -> None:
+    """Показывает подробную информацию о предмете в выбранном слоте."""
+    if not callback.message or not callback.data:
+        return
+
+    slot_index = int(callback.data.split(":")[2])
+    player = await get_current_player(callback.from_user.id, db)
+    if not player:
+        return
+
+    item = player.inventory.slots[slot_index]
+
+    if item is None:
+        hands_name = player.hands.name if player.hands else "Пусто"
+        await callback.message.edit_text(
+            f"Ячейка №{slot_index + 1} пуста.\nВ руках: <b>{hands_name}</b>",
+            reply_markup=empty_slot_kb(slot_index, player.hands is not None),
+            parse_mode="HTML",
+        )
+    else:
+        details = f"<b>{item.name}</b>\nПрочность: {item.durability}/{item.max_durability}\n"
+        if isinstance(item, Weapon):
+            dmg_type = "Магический" if item.damage_type == "magical" else "Физический"
+            details += f"Урон: {item.damage} | Вес: {item.weight} | Тип: {dmg_type}\n"
+        details += f"\n<i>{item.description}</i>"
+
+        await callback.message.edit_text(
+            details,
+            reply_markup=item_details_kb(slot_index, item),
+            parse_mode="HTML",
+        )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("inv:put:"))
+async def put_weapon_in_slot(callback: CallbackQuery, db: Database) -> None:
+    """Убирает текущее оружие из рук в выбранный пустой слот инвентаря."""
+    if not callback.data:
+        return
+
+    user_id = callback.from_user.id
+    slot_index = int(callback.data.split(":")[2])
+    player = await get_current_player(user_id, db)
+    if not player:
+        return
+
+    if player.hands is None:
+        await callback.answer("В руках пусто!", show_alert=True)
+        return
+
+    weapon_name = player.hands.name
+    player.inventory.slots[slot_index] = player.hands
+    player.hands = None
+
+    if user_id in ACTIVE_BATTLES:
+        ACTIVE_BATTLES[user_id]["inv_action"] = True
+    else:
+        await db.save_player(user_id, player)
+
+    await callback.answer(f"«{weapon_name}» убрано в слот {slot_index + 1}.")
+    await open_inventory(callback, db)
+
+
+@router.callback_query(F.data.startswith("inv:use:"))
+async def use_or_equip_slot(callback: CallbackQuery, db: Database) -> None:
+    """Экипирует оружие (без закрытия инвентаря) или использует расходник (с завершением хода в бою)."""
+    if not callback.data:
+        return
+
+    user_id = callback.from_user.id
+    slot_index = int(callback.data.split(":")[2])
+    in_battle = user_id in ACTIVE_BATTLES
+    player = await get_current_player(user_id, db)
+    if not player:
+        return
+
+    item = player.inventory.slots[slot_index]
+    if item is None:
+        await callback.answer("Слот пуст!", show_alert=True)
+        return
+
+    if isinstance(item, Weapon):
+        player.inventory.slots[slot_index] = player.hands
+        player.hands = item
+
+        if in_battle:
+            ACTIVE_BATTLES[user_id]["inv_action"] = True
+        else:
+            await db.save_player(user_id, player)
+
+        await callback.answer(f"Экипировано: {item.name}")
+        await open_inventory(callback, db)
+        return
+
+    if item.heal is not None:
+        if player.health >= player.max_health:
+            await callback.answer("Здоровье уже на максимуме!", show_alert=True)
+            return
+
+        old_hp = player.health
+        player.health = min(player.health + item.heal, player.max_health)
+        restored = player.health - old_hp
+
+        item.use()
+        if item.durability == 0:
+            player.inventory.slots[slot_index] = None
+
+        use_msg = f"{player.name} использует <b>{item.name}</b> и восстанавливает {restored} ОЗ!"
+
+        if in_battle:
+            battle = ACTIVE_BATTLES[user_id]
+            battle["inv_action"] = False
+            await callback.answer(f"+{restored} ОЗ!")
+            await finish_pve_turn_after_enemy(callback, db, battle, [use_msg])
+        else:
+            await db.save_player(user_id, player)
+            await callback.answer(f"Восстановлено {restored} ОЗ!")
+            await open_inventory(callback, db)
+
+
+@router.callback_query(F.data == "inv:close")
+async def close_inventory(callback: CallbackQuery, db: Database) -> None:
+    """Закрывает инвентарь: возвращает в меню или передаёт ход противнику, если менялось оружие."""
+    if not callback.message:
+        return
+
+    user_id = callback.from_user.id
+    if user_id not in ACTIVE_BATTLES:
+        await show_menu(callback, db)
+        return
+
+    battle = ACTIVE_BATTLES[user_id]
+    player: Character = battle["player"]
+    enemy: Character = battle["enemy"]
+
+    if battle.get("inv_action"):
+        battle["inv_action"] = False
+        hands = player.hands.name if player.hands else "голые руки"
+        await finish_pve_turn_after_enemy(
+            callback, db, battle, [f"{player.name} меняет снаряжение (в руках: <b>{hands}</b>)."]
+        )
+    else:
+        await callback.message.edit_text(
+            format_battle_hud(player, enemy, "Ты закрыл инвентарь. Твой ход!"),
+            reply_markup=battle_kb(),
+            parse_mode="HTML",
+        )
+    await callback.answer()
