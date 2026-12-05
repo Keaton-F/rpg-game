@@ -9,6 +9,7 @@ from aiogram.fsm.state import State, StatesGroup
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from bot.db import Database
+from bot.formatting import format_level_up_table, format_stats_card
 from bot.group_pvp import ACTIVE_PVP
 from bot.keyboards import (
     back_to_menu_kb,
@@ -123,11 +124,11 @@ async def pve_attack(callback: CallbackQuery, db: Database):
 
         del ACTIVE_BATTLES[user_id]
         old_lvl = player.lvl
-        player.gain_exp(battle["exp"])
+        gains = player.gain_exp(battle["exp"])
         player.health = player.max_health
         await db.save_player(user_id, player)
 
-        lvl_up_text = f"\n<b>Уровень повышен! ({old_lvl} -> {player.lvl})</b>" if player.lvl > old_lvl else ""
+        lvl_up_text = format_level_up_table(player, old_lvl, gains)
         await callback.bot.send_message(
             callback.message.chat.id,
             f"<b>{enemy.name} повержен! Победа!</b>\n"
@@ -261,20 +262,11 @@ async def show_menu(callback: CallbackQuery, db: Database):
 @router.callback_query(F.data == "stats")
 async def show_stats(callback: CallbackQuery, db: Database):
     player = await db.load_player(callback.from_user.id)
-    hands = player.hands.name if player.hands else "Пусто"
-    text = (
-        f"<b>СТАТИСТИКА</b>\n"
-        f"Имя: <b>{player.name}</b> ({player.unit_class})\n"
-        f"Уровень: {player.lvl} (Опыт: {player.exp}/100)\n"
-        f"ОЗ: {player.health}/{player.max_health}\n\n"
-        f"Сила: {player.strength} | Инт: {player.intelligence}\n"
-        f"Броня: {player.armor} | Сопр: {player.resistance}\n"
-        f"Скор: {player.speed} | Навык: {player.skill}\n"
-        f"Удача: {player.luck} | Конст: {player.constitution}\n\n"
-        f"В руках: {hands}\n"
-        f"Деньги: {player.inventory.currency}"
+    await callback.message.edit_text(
+        format_stats_card(player),
+        reply_markup=back_to_menu_kb(),
+        parse_mode="HTML",
     )
-    await callback.message.edit_text(text, reply_markup=back_to_menu_kb(), parse_mode="HTML")
     await callback.answer()
 
 
@@ -396,7 +388,7 @@ async def use_or_equip_slot(callback: CallbackQuery, db: Database):
         if item.durability == 0:
             player.inventory.slots[slot_index] = None
 
-        use_msg = f"🧪 {player.name} использует <b>{item.name}</b> и восстанавливает {restored} ОЗ!"
+        use_msg = f"{player.name} использует <b>{item.name}</b> и восстанавливает {restored} ОЗ!"
 
         if in_battle:
             battle = ACTIVE_BATTLES[user_id]
@@ -512,12 +504,17 @@ async def pve_flee(callback: CallbackQuery, db: Database):
 
     player = battle["player"]
     gained = int(battle["exp"] / 2 + 0.5)
-    player.gain_exp(gained)
+
+    old_lvl = player.lvl
+    gains = player.gain_exp(gained)
     player.health = player.max_health
     await db.save_player(user_id, player)
 
+    lvl_up_text = format_level_up_table(player, old_lvl, gains)
+
     await callback.message.edit_text(
-        f"<b>{player.name}</b> покидает сражение.\nПолучено опыта: +{gained}\nЗдоровье восстановлено.",
+        f"<b>{player.name}</b> покидает сражение.\n"
+        f"Получено опыта: +{gained}{lvl_up_text}\nЗдоровье восстановлено.",
         reply_markup=back_to_menu_kb(),
         parse_mode="HTML",
     )

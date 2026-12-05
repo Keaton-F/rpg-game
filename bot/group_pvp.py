@@ -4,6 +4,7 @@ from aiogram import F, Router
 from aiogram.types import Message
 
 from bot.db import Database
+from bot.formatting import format_level_up_table
 from src.battle import attack_steps
 from src.items import Weapon
 
@@ -57,8 +58,10 @@ async def finish_pvp_duel(db: Database, duel: dict, winner_id: int, loser_id: in
     lose_exp = duel["exp"][loser_id] + 5
 
     old_lvl = winner.lvl
-    winner.gain_exp(win_exp)
-    loser.gain_exp(lose_exp)
+    winner_gains = winner.gain_exp(win_exp)
+
+    loser_old_lvl = loser.lvl
+    loser_gains = loser.gain_exp(lose_exp)
 
     # Восстанавливаем здоровье обоим участникам после боя
     winner.health = winner.max_health
@@ -67,13 +70,15 @@ async def finish_pvp_duel(db: Database, duel: dict, winner_id: int, loser_id: in
     await db.save_player(winner_id, winner)
     await db.save_player(loser_id, loser)
 
-    lvl_text = f" (Новый уровень: {winner.lvl}!)" if winner.lvl > old_lvl else ""
+    lvl_text = format_level_up_table(winner, old_lvl, winner_gains)
+    loser_lvl_text = format_level_up_table(loser, loser_old_lvl, loser_gains)
 
     return (
         f"{final_log}\n\n"
-        f"<b>Победитель: {winner.name}!</b>{lvl_text}\n"
+        f"<b>Победитель: {winner.name}!</b>\n"
         f"Опыт: {winner.name} (+{win_exp}), {loser.name} (+{lose_exp}).\n"
         f"Здоровье обоих дуэлянтов полностью восстановлено."
+        f"{lvl_text}{loser_lvl_text}"
     )
 
 

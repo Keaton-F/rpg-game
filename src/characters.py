@@ -43,57 +43,64 @@ class Character:
         self.hands = None
         self.inventory = Inventory()
 
-    def level_up(self):
+    def level_up(self) -> dict[str, int]:
         """
-        Повышает уровень персонажа и случайно увеличивает его характеристики
-        согласно шансам роста, указанным в growth_rates.
-
-        Для каждой характеристики выполняется отдельная проверка:
-        если случайное число от 1 до 100 не превышает установленный шанс,
-        характеристика увеличивается на 1.
-
-        При успешном росте здоровья увеличиваются одновременно health
-        и max_health.
-
-        Возвращает:
-            None: изменяет состояние текущего персонажа напрямую.
+        Повышает уровень персонажа и возвращает словарь прироста характеристик:
+        {"health": 1, "strength": 0, ...} (разница между новым и старым значением).
         """
-        print("Уровень повышен!")
+        old_stats = {
+            "health": self.max_health,
+            "strength": self.strength,
+            "intelligence": self.intelligence,
+            "armor": self.armor,
+            "resistance": self.resistance,
+            "speed": self.speed,
+            "skill": self.skill,
+            "luck": self.luck,
+            "constitution": self.constitution,
+        }
+
         self.lvl += 1
 
         for stat, chance in self.growth_rates.items():
             if random.randint(1, 100) <= chance:
-                print(f"Число оказалось меньше, чем {chance}")
-                print(f"По этой причине хар-ка {stat} улучшается на 1.")
-
                 if stat == "health":
                     self.max_health += 1
                     self.health += 1
                 else:
                     setattr(self, stat, getattr(self, stat) + 1)
-            else:
-                print(f"Число оказалось больше, чем {chance}")
-                print(f"По этой причине хар-ка {stat} не меняется.")
 
-    def gain_exp(self, amount):
+        new_stats = {
+            "health": self.max_health,
+            "strength": self.strength,
+            "intelligence": self.intelligence,
+            "armor": self.armor,
+            "resistance": self.resistance,
+            "speed": self.speed,
+            "skill": self.skill,
+            "luck": self.luck,
+            "constitution": self.constitution,
+        }
+
+        return {stat: new_stats[stat] - old_stats[stat] for stat in old_stats}
+
+    def gain_exp(self, amount) -> dict[str, int]:
         """
-        Начисляет персонажу указанное количество опыта.
-
-        Если после начисления опыта персонаж достигает 100 очков,
-        его уровень повышается, а оставшийся опыт переносится
-        на следующий уровень.
-
-        Аргументы:
-            amount (int): количество получаемого опыта.
-
-        Возвращает:
-            None: изменяет опыт и уровень персонажа напрямую.
+        Начисляет опыт. Если уровень повысился (один или несколько раз),
+        возвращает суммарный словарь прироста всех характеристик.
+        Если уровень не повысился — возвращает пустой словарь {}.
         """
         self.exp += amount
+        total_gains: dict[str, int] = {}
 
         while self.exp >= 100:
             self.exp -= 100
-            self.level_up()
+            gains = self.level_up()
+            for stat, diff in gains.items():
+                total_gains[stat] = total_gains.get(stat, 0) + diff
+
+        return total_gains
+
 
     @classmethod
     def from_dict(cls, data):
@@ -445,4 +452,3 @@ CLASS_DESCRIPTIONS = {
     "Soldier": "Закалённый пехотинец с самым большим запасом здоровья и надёжной броней. Универсален и устойчив в ближнем бою.",
     "Archer": "Меткий стрелок с выдающимся навыком и высокой удачей. Редко промахивается и часто наносит критические удары, уязвим в ближнем бою.",
 }
-
