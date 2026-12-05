@@ -10,6 +10,7 @@ STAT_LABELS = [
     ("constitution", "Конституц."),
 ]
 
+
 def format_stats_card(player) -> str:
     """Формирует красивую моноширинную карточку статистики персонажа."""
     hands = player.hands.name if player.hands else "Пусто"
@@ -37,6 +38,7 @@ def format_stats_card(player) -> str:
         f"В руках: <b>{hands}</b>\n"
         f"Золото: <b>{player.inventory.currency}</b>"
     )
+
 
 def format_level_up_table(player, old_lvl: int, gains: dict[str, int]) -> str:
     """

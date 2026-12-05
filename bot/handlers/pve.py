@@ -2,7 +2,7 @@ import asyncio
 from typing import Any
 
 from aiogram import Bot, F, Router
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 
 from bot.db import Database
 from bot.formatting import format_level_up_table
@@ -36,7 +36,7 @@ async def finish_pve_turn_after_enemy(
     callback: CallbackQuery, db: Database, battle: dict[str, Any], prefix_steps: list[str]
 ) -> None:
     """Завершает раунд PvE: выводит действия игрока, выполняет ответный ход врага и проверяет исход боя."""
-    if not callback.message or not callback.bot:
+    if not isinstance(callback.message, Message) or not callback.bot:
         return
 
     user_id = callback.from_user.id
@@ -80,7 +80,7 @@ async def finish_pve_turn_after_enemy(
 @router.callback_query(F.data == "battle_pve")
 async def start_pve(callback: CallbackQuery, db: Database) -> None:
     """Инициализирует новую PvE-дуэль против случайного бота."""
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
 
     user_id = callback.from_user.id
@@ -107,7 +107,7 @@ async def start_pve(callback: CallbackQuery, db: Database) -> None:
 @router.callback_query(F.data == "pve:attack")
 async def pve_attack(callback: CallbackQuery, db: Database) -> None:
     """Обрабатывает удар игрока в PvE-дуэли и проверяет победу."""
-    if not callback.message or not callback.bot:
+    if not isinstance(callback.message, Message) or not callback.bot:
         return
 
     user_id = callback.from_user.id
@@ -153,7 +153,7 @@ async def pve_attack(callback: CallbackQuery, db: Database) -> None:
 @router.callback_query(F.data == "pve:analyze")
 async def pve_analyze(callback: CallbackQuery) -> None:
     """Выводит сравнительную таблицу характеристик игрока и противника."""
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
 
     battle = ACTIVE_BATTLES.get(callback.from_user.id)
@@ -202,7 +202,7 @@ async def pve_analyze(callback: CallbackQuery) -> None:
 @router.callback_query(F.data == "pve:flee")
 async def pve_flee(callback: CallbackQuery, db: Database) -> None:
     """Досрочно завершает PvE-бой побегом с начислением половины накопленного опыта."""
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
 
     user_id = callback.from_user.id

@@ -7,14 +7,7 @@ from aiogram.types import CallbackQuery, Message
 from bot.db import Database
 from bot.formatting import format_stats_card
 from bot.handlers.guide import build_class_info_text
-from bot.keyboards import (
-    back_to_menu_kb,
-    class_details_kb,
-    classes_kb,
-    confirm_delete_kb,
-    main_menu_kb,
-    sex_kb,
-)
+from bot.keyboards import back_to_menu_kb, class_details_kb, classes_kb, confirm_delete_kb, main_menu_kb, sex_kb
 from bot.state import ACTIVE_BATTLES, ACTIVE_PVP
 from src.characters import CHARACTER_CLASSES
 from src.factories import create_item, create_player
@@ -53,7 +46,7 @@ async def cmd_start(message: Message, state: FSMContext, db: Database) -> None:
 
 @router.callback_query(CreateHero.choosing_sex, F.data.startswith("sex:"))
 async def process_sex(callback: CallbackQuery, state: FSMContext) -> None:
-    if not callback.message or not callback.data:
+    if not isinstance(callback.message, Message) or not callback.data:
         return
     sex = callback.data.split(":")[1]
     await state.update_data(sex=sex)
@@ -78,7 +71,7 @@ async def process_name(message: Message, state: FSMContext) -> None:
 
 @router.callback_query(CreateHero.choosing_class, F.data.startswith("class:"))
 async def preview_class_on_create(callback: CallbackQuery) -> None:
-    if not callback.message or not callback.data:
+    if not isinstance(callback.message, Message) or not callback.data:
         return
     class_key = callback.data.split(":")[1]
     text = build_class_info_text(class_key)
@@ -92,7 +85,7 @@ async def preview_class_on_create(callback: CallbackQuery) -> None:
 
 @router.callback_query(CreateHero.choosing_class, F.data == "class_back")
 async def back_to_class_choice(callback: CallbackQuery, state: FSMContext) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     data = await state.get_data()
     await callback.message.edit_text(
@@ -105,7 +98,7 @@ async def back_to_class_choice(callback: CallbackQuery, state: FSMContext) -> No
 
 @router.callback_query(CreateHero.choosing_class, F.data.startswith("class_confirm:"))
 async def process_class(callback: CallbackQuery, state: FSMContext, db: Database) -> None:
-    if not callback.message or not callback.data:
+    if not isinstance(callback.message, Message) or not callback.data:
         return
     class_key = callback.data.split(":")[1]
     data = await state.get_data()
@@ -131,7 +124,7 @@ async def process_class(callback: CallbackQuery, state: FSMContext, db: Database
 
 @router.callback_query(F.data == "menu")
 async def show_menu(callback: CallbackQuery, db: Database) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     player = await db.load_player(callback.from_user.id)
     if not player:
@@ -146,7 +139,7 @@ async def show_menu(callback: CallbackQuery, db: Database) -> None:
 
 @router.callback_query(F.data == "stats")
 async def show_stats(callback: CallbackQuery, db: Database) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     player = await db.load_player(callback.from_user.id)
     if not player:
@@ -161,7 +154,7 @@ async def show_stats(callback: CallbackQuery, db: Database) -> None:
 
 @router.callback_query(F.data == "delete:ask")
 async def ask_delete_character(callback: CallbackQuery, db: Database) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     user_id = callback.from_user.id
     if user_id in ACTIVE_PVP or user_id in ACTIVE_BATTLES:
@@ -184,7 +177,7 @@ async def ask_delete_character(callback: CallbackQuery, db: Database) -> None:
 
 @router.callback_query(F.data == "delete:confirm")
 async def confirm_delete_character(callback: CallbackQuery, db: Database) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     user_id = callback.from_user.id
     if user_id in ACTIVE_PVP or user_id in ACTIVE_BATTLES:

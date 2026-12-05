@@ -119,7 +119,7 @@ def attack_steps(attacker, defender) -> list[str]:
             defense = defender.resistance
 
     accuracy = max(0, int(60 + (attacker.skill - defender.speed) * 5 + attacker.luck - weapon_weight + 0.5))
-    convert = 0
+    convert = 0.0
     if accuracy > 100:
         convert = (accuracy - 100) / 10
         accuracy = 100

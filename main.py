@@ -1,5 +1,5 @@
 from src.battle import battle_loop
-from src.factories import create_enemy, create_player, create_item
+from src.factories import create_enemy, create_item, create_player
 from src.persistence import load_character, save_character
 from src.ui import create_player_from_input, show_inventory, show_main_menu, show_statistics
 

@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.types import CallbackQuery
+from aiogram.types import CallbackQuery, Message
 
 from bot.db import Database
 from bot.handlers.profile import show_menu
@@ -23,7 +23,7 @@ async def get_current_player(user_id: int, db: Database) -> Character | None:
 @router.callback_query(F.data == "inv:open")
 async def open_inventory(callback: CallbackQuery, db: Database) -> None:
     """Открывает список слотов инвентаря персонажа."""
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
 
     player = await get_current_player(callback.from_user.id, db)
@@ -45,7 +45,7 @@ async def open_inventory(callback: CallbackQuery, db: Database) -> None:
 @router.callback_query(F.data.startswith("inv:slot:"))
 async def inspect_slot(callback: CallbackQuery, db: Database) -> None:
     """Показывает подробную информацию о предмете в выбранном слоте."""
-    if not callback.message or not callback.data:
+    if not isinstance(callback.message, Message) or not callback.data:
         return
 
     slot_index = int(callback.data.split(":")[2])
@@ -166,7 +166,7 @@ async def use_or_equip_slot(callback: CallbackQuery, db: Database) -> None:
 @router.callback_query(F.data == "inv:close")
 async def close_inventory(callback: CallbackQuery, db: Database) -> None:
     """Закрывает инвентарь: возвращает в меню или передаёт ход противнику, если менялось оружие."""
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
 
     user_id = callback.from_user.id

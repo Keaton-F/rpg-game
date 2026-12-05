@@ -43,7 +43,9 @@ async def challenge_player(message: Message, db: Database) -> None:
 
     parts = message.text.split()
     if len(parts) < 2 or not parts[1].startswith("@"):
-        await message.reply("Укажи соперника через @username. Пример: <code>дуэль @юз_игрока</code>", parse_mode="HTML")
+        await message.reply(
+            "Укажи соперника через @username. Пример: <code>дуэль @юз_игрока</code>", parse_mode="HTML"
+        )
         return
 
     target_username = parts[1]

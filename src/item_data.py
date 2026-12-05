@@ -1,4 +1,6 @@
-ITEM_DATA = {
+from typing import Any
+
+ITEM_DATA: dict[str, dict[str, Any]] = {
     "axe": {
         "type": "weapon",
         "name": "Топор",

@@ -1,5 +1,5 @@
 import random
-from typing import Any, Protocol
+from typing import Any, Protocol, cast
 
 from src.class_data import CLASS_DATA
 from src.inventory import Inventory
@@ -139,7 +139,12 @@ class UnitClassConstructor(Protocol):
 
     __name__: str
 
-    def __call__(self, name: str, sex: str = "male") -> Character: ...
+    def __call__(self, name: str, sex: str = "male") -> Character:
+        pass
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> Character:
+        pass
 
 
 def _build_unit_class(class_key: str) -> UnitClassConstructor:
@@ -158,17 +163,11 @@ def _build_unit_class(class_key: str) -> UnitClassConstructor:
 
     UnitClass.__name__ = class_key
     UnitClass.__qualname__ = class_key
-    return UnitClass
+    return cast(UnitClassConstructor, UnitClass)
 
 
-CHARACTER_CLASSES: dict[str, UnitClassConstructor] = {
-    key: _build_unit_class(key) for key in CLASS_DATA
-}
+CHARACTER_CLASSES: dict[str, UnitClassConstructor] = {key: _build_unit_class(key) for key in CLASS_DATA}
 
-STARTING_WEAPONS: dict[str, str] = {
-    key: str(cfg["starting_weapon"]) for key, cfg in CLASS_DATA.items()
-}
+STARTING_WEAPONS: dict[str, str] = {key: str(cfg["starting_weapon"]) for key, cfg in CLASS_DATA.items()}
 
-CLASS_DESCRIPTIONS: dict[str, str] = {
-    key: str(cfg["description"]) for key, cfg in CLASS_DATA.items()
-}
+CLASS_DESCRIPTIONS: dict[str, str] = {key: str(cfg["description"]) for key, cfg in CLASS_DATA.items()}

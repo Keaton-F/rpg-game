@@ -19,20 +19,16 @@ class Database:
         """Создаёт пул соединений с БД и при необходимости инициализирует таблицу players."""
         self.pool = await asyncpg.create_pool(self.dsn)
         async with self.pool.acquire() as conn:
-            await conn.execute(
-                """
+            await conn.execute("""
                 CREATE TABLE IF NOT EXISTS players (
                     telegram_id BIGINT PRIMARY KEY,
                     username TEXT,
                     character_data JSONB NOT NULL
                 )
-                """
-            )
-            await conn.execute(
-                """
+                """)
+            await conn.execute("""
                 ALTER TABLE players ADD COLUMN IF NOT EXISTS username TEXT
-                """
-            )
+                """)
 
     async def close(self) -> None:
         """Корректно закрывает пул соединений с базой данных."""
@@ -67,9 +63,7 @@ class Database:
         character_class = CHARACTER_CLASSES[data["type"]]
         character: Character = character_class.from_dict(data)
         character.hands = create_item_from_data(data["hands"])
-        character.inventory.slots = [
-            create_item_from_data(item_data) for item_data in data["inventory"]["slots"]
-        ]
+        character.inventory.slots = [create_item_from_data(item_data) for item_data in data["inventory"]["slots"]]
         return character
 
     async def save_player(self, telegram_id: int, character: Character, username: str | None = None) -> None:
@@ -155,4 +149,4 @@ class Database:
                 "DELETE FROM players WHERE telegram_id = $1",
                 telegram_id,
             )
-            return result == "DELETE 1"
+            return bool(result == "DELETE 1")

@@ -1,5 +1,5 @@
 from aiogram import F, Router
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from bot.keyboards import class_details_kb, guide_classes_kb, guide_menu_kb
 from src.characters import CHARACTER_CLASSES, CLASS_DESCRIPTIONS, STARTING_WEAPONS
@@ -29,7 +29,7 @@ def build_class_info_text(class_key: str) -> str:
 
 @router.callback_query(F.data == "guide")
 async def open_guide(callback: CallbackQuery) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     await callback.message.edit_text(
         "<b>СПРАВОЧНИК</b>\nВыбери интересующий раздел:",
@@ -41,7 +41,7 @@ async def open_guide(callback: CallbackQuery) -> None:
 
 @router.callback_query(F.data == "guide:classes")
 async def open_guide_classes(callback: CallbackQuery) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     await callback.message.edit_text(
         "<b>КЛАССЫ ПЕРСОНАЖЕЙ</b>\nНажми на класс, чтобы посмотреть его описание и базовые характеристики:",
@@ -53,7 +53,7 @@ async def open_guide_classes(callback: CallbackQuery) -> None:
 
 @router.callback_query(F.data.startswith("guide:class:"))
 async def open_guide_class_details(callback: CallbackQuery) -> None:
-    if not callback.message or not callback.data:
+    if not isinstance(callback.message, Message) or not callback.data:
         return
     class_key = callback.data.split(":")[2]
     text = build_class_info_text(class_key)
@@ -67,14 +67,15 @@ async def open_guide_class_details(callback: CallbackQuery) -> None:
 
 @router.callback_query(F.data == "guide:about")
 async def open_guide_about(callback: CallbackQuery) -> None:
-    if not callback.message:
+    if not isinstance(callback.message, Message):
         return
     about_text = (
         "<b>О БОТЕ И МЕХАНИКАХ ИГРЫ</b>\n\n"
         "Пошаговая дуэльная RPG\n\n"
         "<b>Режимы игры:</b>\n"
         "- <b>В личных сообщениях:</b> создание героя, управление инвентарём и дуэли против ботов (PvE).\n"
-        "- <b>В групповых чатах:</b> текстовые PvP-дуэли против других игроков (команда <code>дуэль @username</code>).\n\n"
+        "- <b>В групповых чатах:</b> текстовые PvP-дуэли против других игроков (команда <code>дуэль @username</code>)."
+        "\n\n"
         "<b>Объяснение параметров:</b>\n"
         "- <b>Сила</b> влияет на физический урон.\n"
         "- <b>Интеллект</b> влияет на магический урон.\n"

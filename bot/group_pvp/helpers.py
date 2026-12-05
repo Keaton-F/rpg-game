@@ -40,9 +40,7 @@ def format_pvp_hud(duel: dict[str, Any], log_text: str) -> str:
     )
 
 
-async def cleanup_duel_messages(
-    bot: Bot, chat_id: int, duel: dict[str, Any], user_msg: Message | None = None
-) -> None:
+async def cleanup_duel_messages(bot: Bot, chat_id: int, duel: dict[str, Any], user_msg: Message | None = None) -> None:
     """Удаляет команду игрока и прошлые сообщения хода бота, чтобы не засорять групповой чат."""
     if user_msg:
         try:
@@ -64,9 +62,7 @@ async def send_duel_msg(bot: Bot, chat_id: int, duel: dict[str, Any], text: str)
     duel.setdefault("msg_ids", []).append(sent.message_id)
 
 
-async def finish_pvp_duel(
-    db: Database, duel: dict[str, Any], winner_id: int, loser_id: int, final_log: str
-) -> str:
+async def finish_pvp_duel(db: Database, duel: dict[str, Any], winner_id: int, loser_id: int, final_log: str) -> str:
     """Завершает PvP-дуэль: начисляет опыт, восстанавливает здоровье обоим бойцам и сохраняет прогресс."""
     p1_id, p2_id = duel["p1_id"], duel["p2_id"]
     ACTIVE_PVP.pop(p1_id, None)
