@@ -151,7 +151,7 @@ def attack_steps(attacker, defender) -> list[str]:
             weapon_name = attacker.hands.name
             if attacker.hands.use():
                 attacker.hands = None
-                broken_text = f"\nОружие «{weapon_name}» сломалось!"
+                broken_text = f"\nОружие «{weapon_name}» окончательно износилось, и больше невозможно использовать!"
 
         steps.append(
             f"{header}\n"

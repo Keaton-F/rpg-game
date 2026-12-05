@@ -1,6 +1,7 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.characters import CHARACTER_CLASSES
+from src.guide_data import STAT_DESCRIPTIONS
 from src.items import Weapon
 
 
@@ -98,10 +99,17 @@ def confirm_delete_kb() -> InlineKeyboardMarkup:
 
 
 def guide_menu_kb() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру главного меню справочника."""
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [InlineKeyboardButton(text="Классы", callback_data="guide:classes")],
-            [InlineKeyboardButton(text="О боте", callback_data="guide:about")],
+            [
+                InlineKeyboardButton(text="Классы", callback_data="guide:classes"),
+                InlineKeyboardButton(text="Характеристики", callback_data="guide:stats"),
+            ],
+            [
+                InlineKeyboardButton(text="Команды бота", callback_data="guide:commands"),
+                InlineKeyboardButton(text="О боте", callback_data="guide:about"),
+            ],
             [InlineKeyboardButton(text="В меню", callback_data="menu")],
         ]
     )
@@ -120,6 +128,30 @@ def guide_classes_kb() -> InlineKeyboardMarkup:
         buttons.append(row)
     buttons.append([InlineKeyboardButton(text="Назад", callback_data="guide")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def guide_stats_kb() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру со списком всех игровых характеристик."""
+    buttons = []
+    row = []
+    for stat_key, stat_info in STAT_DESCRIPTIONS.items():
+        row.append(InlineKeyboardButton(text=stat_info["name"], callback_data=f"guide:stat:{stat_key}"))
+        if len(row) == 2:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+    buttons.append([InlineKeyboardButton(text="Назад", callback_data="guide")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def stat_details_kb() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру возврата из описания характеристики к их списку."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Назад к характеристикам", callback_data="guide:stats")],
+        ]
+    )
 
 
 def class_details_kb(class_key: str, is_creating: bool) -> InlineKeyboardMarkup:

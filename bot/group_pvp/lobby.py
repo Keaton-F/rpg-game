@@ -1,9 +1,11 @@
 from aiogram import F, Router
+from aiogram.filters import Command
 from aiogram.types import Message
 
 from bot.db import Database
 from bot.group_pvp.helpers import format_pvp_hud, is_busy
 from bot.state import ACTIVE_PVP, PENDING_DUELS
+from src.guide_data import BOT_COMMANDS_TEXT
 
 router = Router()
 
@@ -133,3 +135,9 @@ async def respond_duel(message: Message, db: Database) -> None:
         format_pvp_hud(duel, "<b>Бой начинается!</b> Оба бойца заблокированы от других вызовов до конца боя."),
         parse_mode="HTML",
     )
+
+
+@router.message(Command("help"))
+async def cmd_help_group(message: Message) -> None:
+    """Отправляет список команд бота по команде /help в групповом чате."""
+    await message.reply(BOT_COMMANDS_TEXT, parse_mode="HTML")
