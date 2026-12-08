@@ -1,5 +1,6 @@
 import random
 
+from src.items import Weapon
 from src.ui import show_battle_analysis, show_inventory
 
 
@@ -8,29 +9,31 @@ def attack(attacker, defender):
     Выполняет атаку одного персонажа на другого и возвращает
     кортеж: (количество_урона, текстовый_лог_атаки).
     """
-    weapon_weight = 0
     weapon_damage = 0
     attack_power = attacker.strength
     defense = defender.armor
+    lifesteal_rate = 0.0
 
-    if attacker.hands is not None:
-        weapon_weight = attacker.hands.weight
+    if isinstance(attacker.hands, Weapon):
         weapon_damage = attacker.hands.damage
+        lifesteal_rate = attacker.hands.lifesteal
 
         if attacker.hands.damage_type == "magical":
             attack_power = attacker.intelligence
             defense = defender.resistance
 
-    accuracy = int(60 + (attacker.skill - defender.speed) * 5 + attacker.luck - weapon_weight + 0.5)
+    _, atk_skill, acc_penalty = attacker.get_effective_stats()
+    def_speed, def_skill, _ = defender.get_effective_stats()
+
+    accuracy = int(60 + (atk_skill - def_speed) * 5 + attacker.luck - acc_penalty + 0.5)
     accuracy = max(0, accuracy)
 
-    convert = 0
-
+    convert = 0.0
     if accuracy > 100:
         convert = (accuracy - 100) / 10
         accuracy = 100
 
-    critical_chance = int((attacker.skill / max(defender.skill, 1)) * 3 + convert + attacker.luck + 0.5)
+    critical_chance = int((atk_skill / max(def_skill, 1)) * 3 + convert + attacker.luck + 0.5)
 
     dice = random.randint(1, 100)
 
@@ -52,12 +55,15 @@ def attack(attacker, defender):
         else:
             log.append("Успешная атака!")
 
-        damage = max(
-            attack_power + weapon_damage - defense,
-            0,
-        )
-
+        damage = max(attack_power + weapon_damage - defense, 0)
         defender.health = max(defender.health - damage, 0)
+
+        healed_amount = 0
+        if lifesteal_rate > 0 and damage > 0:
+            raw_heal = int(damage * lifesteal_rate)
+            old_hp = attacker.health
+            attacker.health = min(attacker.health + raw_heal, attacker.max_health)
+            healed_amount = attacker.health - old_hp
 
         broken_weapon_name = None
         if attacker.hands is not None:
@@ -67,6 +73,10 @@ def attack(attacker, defender):
                 broken_weapon_name = weapon_name
 
         log.append(f"Нанесено урона: {damage}")
+        if healed_amount > 0:
+            log.append(
+                f"Похищено здоровья: +{healed_amount} (ОЗ {attacker.name}: {attacker.health}/{attacker.max_health})"
+            )
         log.append(f"ОЗ {defender.name}: {max(defender.health, 0)}/{defender.max_health}")
 
         if broken_weapon_name:
@@ -82,10 +92,13 @@ def attack(attacker, defender):
 
 def try_counterattack(attacker, defender):
     """
-    Проверяет возможность контратаки защищающегося персонажа.
+    Проверяет возможность контратаки защищающегося персонажа с учётом эффективной скорости.
     Возвращает текстовый лог контратаки или пустую строку.
     """
-    chance = 20 + (defender.speed - attacker.speed) * 5
+    atk_speed, _, _ = attacker.get_effective_stats()
+    def_speed, _, _ = defender.get_effective_stats()
+
+    chance = 20 + (def_speed - atk_speed) * 5
     chance = max(0, min(chance, 100))
 
     health_percent = int(defender.health / (defender.max_health / 100) + 0.5)
@@ -100,31 +113,34 @@ def try_counterattack(attacker, defender):
 
 def attack_steps(attacker, defender) -> list[str]:
     """
-    Выполняет атаку и возвращает список отдельных сообщений-этапов:
-    [объявление_атаки, результат_атаки] (+ ещё 2 блока, если была контратака).
+    Выполняет атаку с учётом перевеса, специализации и вампиризма,
+    возвращая список отдельных сообщений-этапов.
     """
     steps = []
 
-    weapon_weight = 0
     weapon_damage = 0
     attack_power = attacker.strength
     defense = defender.armor
+    lifesteal_rate = 0.0
 
-    if attacker.hands is not None:
-        weapon_weight = attacker.hands.weight
+    if isinstance(attacker.hands, Weapon):
         weapon_damage = attacker.hands.damage
+        lifesteal_rate = attacker.hands.lifesteal
 
         if attacker.hands.damage_type == "magical":
             attack_power = attacker.intelligence
             defense = defender.resistance
 
-    accuracy = max(0, int(60 + (attacker.skill - defender.speed) * 5 + attacker.luck - weapon_weight + 0.5))
+    _, atk_skill, acc_penalty = attacker.get_effective_stats()
+    def_speed, def_skill, _ = defender.get_effective_stats()
+
+    accuracy = max(0, int(60 + (atk_skill - def_speed) * 5 + attacker.luck - acc_penalty + 0.5))
     convert = 0.0
     if accuracy > 100:
         convert = (accuracy - 100) / 10
         accuracy = 100
 
-    critical_chance = int((attacker.skill / max(defender.skill, 1)) * 3 + convert + attacker.luck + 0.5)
+    critical_chance = int((atk_skill / max(def_skill, 1)) * 3 + convert + attacker.luck + 0.5)
 
     # Блок 1: Объявление атаки
     steps.append(
@@ -146,6 +162,18 @@ def attack_steps(attacker, defender) -> list[str]:
         damage = max(attack_power + weapon_damage - defense, 0)
         defender.health = max(defender.health - damage, 0)
 
+        lifesteal_text = ""
+        if lifesteal_rate > 0 and damage > 0:
+            raw_heal = int(damage * lifesteal_rate)
+            old_hp = attacker.health
+            attacker.health = min(attacker.health + raw_heal, attacker.max_health)
+            healed_amount = attacker.health - old_hp
+            if healed_amount > 0:
+                lifesteal_text = (
+                    f"\nПохищено здоровья: <b>+{healed_amount}</b> "
+                    f"(ОЗ {attacker.name}: <b>{attacker.health}/{attacker.max_health}</b>)"
+                )
+
         broken_text = ""
         if attacker.hands is not None:
             weapon_name = attacker.hands.name
@@ -156,7 +184,7 @@ def attack_steps(attacker, defender) -> list[str]:
         steps.append(
             f"{header}\n"
             f"Нанесено урона: <b>{damage}</b>\n"
-            f"ОЗ {defender.name}: <b>{max(defender.health, 0)}/{defender.max_health}</b>{broken_text}"
+            f"ОЗ {defender.name}: <b>{max(defender.health, 0)}/{defender.max_health}</b>{lifesteal_text}{broken_text}"
         )
     else:
         steps.append(
@@ -167,13 +195,15 @@ def attack_steps(attacker, defender) -> list[str]:
 
     # Блоки 3 и 4: Контратака (если защитник жив)
     if defender.health > 0:
-        chance = max(0, min(20 + (defender.speed - attacker.speed) * 5, 100))
+        atk_speed, _, _ = attacker.get_effective_stats()
+        def_speed_now, _, _ = defender.get_effective_stats()
+
+        chance = max(0, min(20 + (def_speed_now - atk_speed) * 5, 100))
         health_percent = int(defender.health / (defender.max_health / 100) + 0.5)
         chance = int(chance / 100 * health_percent + 0.5)
 
         if random.randint(1, 100) <= chance:
             counter_steps = attack_steps(defender, attacker)
-            # Помечаем первый блок контратаки
             counter_steps[0] = f"<b>КОНТРАТАКА!</b>\n{counter_steps[0]}"
             steps.extend(counter_steps[:2])
 

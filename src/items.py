@@ -29,7 +29,7 @@ class Item:
 
 
 class Weapon(Item):
-    """Класс оружия с характеристиками урона, веса и дистанции боя."""
+    """Класс оружия с характеристиками урона, веса, категории и дистанции боя."""
 
     def __init__(
         self,
@@ -41,8 +41,10 @@ class Weapon(Item):
         damage: int,
         weight: int,
         damage_type: str,
+        category: str,
         can_melee: bool,
         can_ranged: bool,
+        lifesteal: float = 0.0,
     ) -> None:
         """Инициализирует боевые параметры оружия."""
         super().__init__(
@@ -56,5 +58,7 @@ class Weapon(Item):
         self.damage = damage
         self.weight = weight
         self.damage_type = damage_type
+        self.category = category
         self.can_melee = can_melee
         self.can_ranged = can_ranged
+        self.lifesteal = lifesteal

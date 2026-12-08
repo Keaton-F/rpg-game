@@ -7,6 +7,7 @@ from bot.handlers.pve import battle_kb, finish_pve_turn_after_enemy, format_batt
 from bot.keyboards import empty_slot_kb, inventory_kb, item_details_kb
 from bot.state import ACTIVE_BATTLES
 from src.characters import Character
+from src.guide_data import WEAPON_CATEGORIES_DATA
 from src.items import Weapon
 
 router = Router()
@@ -66,8 +67,23 @@ async def inspect_slot(callback: CallbackQuery, db: Database) -> None:
         details = f"<b>{item.name}</b>\nПрочность: {item.durability}/{item.max_durability}\n"
         if isinstance(item, Weapon):
             dmg_type = "Магический" if item.damage_type == "magical" else "Физический"
-            details += f"Урон: {item.damage} | Вес: {item.weight} | Тип: {dmg_type}\n"
-        details += f"\n<i>{item.description}</i>"
+            cat_name = WEAPON_CATEGORIES_DATA.get(item.category, {}).get("name", item.category)
+            details += f"Категория: {cat_name}\nУрон: {item.damage} | Вес: {item.weight} | Тип: {dmg_type}\n"
+            if item.lifesteal > 0:
+                details += f"Эффект: Похищение здоровья ({int(item.lifesteal * 100)}%)\n"
+
+            can_equip, reason = player.can_equip_weapon(item)
+            if not can_equip:
+                details += f"\n<b>Недоступно:</b> {reason}\n"
+            else:
+                warnings = []
+                if item.category != player.specialty:
+                    warnings.append("чужая специализация (-15% к меткости)")
+                overweight = max(item.weight - player.constitution, 0)
+                if overweight > 0:
+                    warnings.append(f"перевес (-{overweight} к Скорости и Навыку)")
+                if warnings:
+                    details += f"\n<b>Штрафы при ношении:</b> {', '.join(warnings)}\n"
 
         await callback.message.edit_text(
             details,
@@ -125,6 +141,11 @@ async def use_or_equip_slot(callback: CallbackQuery, db: Database) -> None:
         return
 
     if isinstance(item, Weapon):
+        can_equip, reason = player.can_equip_weapon(item)
+        if not can_equip:
+            await callback.answer(reason, show_alert=True)
+            return
+
         player.inventory.slots[slot_index] = player.hands
         player.hands = item
 

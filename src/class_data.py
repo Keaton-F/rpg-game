@@ -4,6 +4,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Spy": {
         "unit_class": "Шпион",
         "starting_weapon": "sword",
+        "combat_style": "physical",
+        "specialty": "sword",
         "description": (
             "Мастер скрытности и молниеносных выпадов. Обладает высочайшей скоростью и отличным навыком, "
             "благодаря чему часто уклоняется и контратакует, но уступает в защите."
@@ -33,6 +35,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Knight": {
         "unit_class": "Рыцарь",
         "starting_weapon": "spear",
+        "combat_style": "physical",
+        "specialty": "spear",
         "description": (
             "Тяжелобронированный воин передовой. Высокий запас здоровья и крепкая броня позволяют уверенно "
             "держать удар, однако низкая мобильность помешает уклоняться от мощных атак."
@@ -62,6 +66,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Mercenary": {
         "unit_class": "Наёмник",
         "starting_weapon": "axe",
+        "combat_style": "physical",
+        "specialty": "axe",
         "description": (
             "Сбалансированный боец с хорошим здоровьем, силой и скоростью. Уверенно чувствует себя в затяжных "
             "дуэлях и стабильно попадает по цели."
@@ -91,6 +97,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Mage": {
         "unit_class": "Маг",
         "starting_weapon": "fire_tome",
+        "combat_style": "magical",
+        "specialty": "elemental",
         "description": (
             "Заклинатель стихий. Наносит магический урон, игнорирующий физическую броню, но обладает слабым "
             "здоровьем и почти не защищён от физических атак."
@@ -119,6 +127,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Shaman": {
         "unit_class": "Шаман",
         "starting_weapon": "dark_tome",
+        "combat_style": "magical",
+        "specialty": "dark",
         "description": (
             "Адепт тёмной магии с колоссальным интеллектом и высоким сопротивлением чарам. Медлителен, но каждый "
             "его удар несёт огромную угрозу."
@@ -147,6 +157,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Monk": {
         "unit_class": "Монах",
         "starting_weapon": "light_tome",
+        "combat_style": "magical",
+        "specialty": "light",
         "description": (
             "Духовный воин с высоким сопротивлением магии и отличным навыком. Полагается на точность магии света "
             "и веру, компенсируя скромный запас здоровья."
@@ -175,6 +187,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Swordsman": {
         "unit_class": "Мечник",
         "starting_weapon": "sword",
+        "combat_style": "physical",
+        "specialty": "sword",
         "description": (
             "Искусный дуэлянт. Сочетает высокую скорость, смертоносный навык и достойную силу, что делает его "
             "мастером критических ударов и контратак."
@@ -204,6 +218,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Bandit": {
         "unit_class": "Разбойник",
         "starting_weapon": "axe",
+        "combat_style": "physical",
+        "specialty": "axe",
         "description": (
             "Свирепый боец с огромной физической силой и высоким здоровьем. Предпочитает тяжёлые топоры и "
             "сокрушительные удары, жертвуя точностью и защитой."
@@ -233,6 +249,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Soldier": {
         "unit_class": "Солдат",
         "starting_weapon": "spear",
+        "combat_style": "physical",
+        "specialty": "spear",
         "description": (
             "Закалённый пехотинец с самым большим запасом здоровья и надёжной броней. Универсален и устойчив в "
             "ближнем бою."
@@ -262,6 +280,8 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
     "Archer": {
         "unit_class": "Лучник",
         "starting_weapon": "bow",
+        "combat_style": "ranged",
+        "specialty": "bow",
         "description": (
             "Меткий стрелок с выдающимся навыком и высокой удачей. Редко промахивается и часто наносит критические "
             "удары, уязвим в ближнем бою."

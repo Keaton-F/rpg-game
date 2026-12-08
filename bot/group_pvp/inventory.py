@@ -74,6 +74,11 @@ async def pvp_use_slot(message: Message) -> None:
         return
 
     if isinstance(item, Weapon):
+        can_equip, reason = player.can_equip_weapon(item)
+        if not can_equip:
+            await message.reply(reason)
+            return
+
         player.inventory.slots[slot_idx] = player.hands
         player.hands = item
         duel["inv_action"] = True

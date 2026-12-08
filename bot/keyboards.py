@@ -1,7 +1,7 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
 from src.characters import CHARACTER_CLASSES
-from src.guide_data import STAT_DESCRIPTIONS
+from src.guide_data import STAT_DESCRIPTIONS, WEAPON_CATEGORIES_DATA
 from src.items import Weapon
 
 
@@ -107,10 +107,13 @@ def guide_menu_kb() -> InlineKeyboardMarkup:
                 InlineKeyboardButton(text="Характеристики", callback_data="guide:stats"),
             ],
             [
+                InlineKeyboardButton(text="Оружие", callback_data="guide:weapons"),
                 InlineKeyboardButton(text="Команды бота", callback_data="guide:commands"),
-                InlineKeyboardButton(text="О боте", callback_data="guide:about"),
             ],
-            [InlineKeyboardButton(text="В меню", callback_data="menu")],
+            [
+                InlineKeyboardButton(text="О боте", callback_data="guide:about"),
+                InlineKeyboardButton(text="В меню", callback_data="menu"),
+            ],
         ]
     )
 
@@ -165,5 +168,29 @@ def class_details_kb(class_key: str, is_creating: bool) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text="Назад к классам", callback_data="guide:classes")],
+        ]
+    )
+
+
+def guide_weapons_kb() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру со списком всех категорий оружия."""
+    buttons = []
+    row = []
+    for cat_key, cat_info in WEAPON_CATEGORIES_DATA.items():
+        row.append(InlineKeyboardButton(text=cat_info["name"], callback_data=f"guide:weapon_cat:{cat_key}"))
+        if len(row) == 2:
+            buttons.append(row)
+            row = []
+    if row:
+        buttons.append(row)
+    buttons.append([InlineKeyboardButton(text="Назад", callback_data="guide")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def weapon_cat_details_kb() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру возврата из описания категории оружия к их списку."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [InlineKeyboardButton(text="Назад к категориям оружия", callback_data="guide:weapons")],
         ]
     )

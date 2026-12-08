@@ -3,7 +3,9 @@ from typing import Any, Protocol, cast
 
 from src.class_data import CLASS_DATA
 from src.inventory import Inventory
-from src.items import Item
+from src.items import Item, Weapon
+
+NON_SPECIALTY_ACCURACY_PENALTY = 15
 
 
 class Character:
@@ -23,11 +25,15 @@ class Character:
         luck: int,
         constitution: int,
         growth_rates: dict[str, int],
+        combat_style: str = "physical",
+        specialty: str = "sword",
         sex: str = "male",
     ) -> None:
-        """Инициализирует характеристики, уровень и пустой инвентарь персонажа."""
+        """Инициализирует характеристики, специализацию, уровень и пустой инвентарь персонажа."""
         self.name = name
         self.unit_class = unit_class
+        self.combat_style = combat_style
+        self.specialty = specialty
         self.sex = sex
 
         self.lvl = 1
@@ -48,6 +54,47 @@ class Character:
 
         self.hands: Item | None = None
         self.inventory = Inventory()
+
+    def can_equip_weapon(self, weapon: Weapon) -> tuple[bool, str]:
+        """
+        Проверяет, может ли персонаж экипировать указанное оружие.
+        Возвращает кортеж (разрешено_ли, текст_ошибки_если_запрещено).
+        """
+        if self.combat_style == "magical":
+            if weapon.damage_type != "magical":
+                return (
+                    False,
+                    f"Класс «{self.unit_class}» владеет только магией и не может использовать физическое оружие.",
+                )
+            return True, ""
+
+        # Физические и стрелковые классы не могут использовать магию
+        if weapon.damage_type != "physical":
+            return False, f"Класс «{self.unit_class}» не владеет магией и не может использовать фолианты."
+
+        # Обычные физики не могут брать стрелковое оружие (луки доступны только Лучнику)
+        if self.combat_style == "physical" and weapon.category == "bow":
+            return False, f"Класс «{self.unit_class}» не обучен стрельбе из лука."
+
+        return True, ""
+
+    def get_effective_stats(self) -> tuple[int, int, int]:
+        """
+        Рассчитывает боевые Скорость и Навык с учётом перевеса оружия,
+        а также штраф к финальной меткости при использовании чужой категории оружия.
+
+        Возвращает:
+            tuple[int, int, int]: (эффективная_скорость, эффективный_навык, штраф_меткости).
+        """
+        if not isinstance(self.hands, Weapon):
+            return self.speed, self.skill, 0
+
+        overweight = max(self.hands.weight - self.constitution, 0)
+        eff_speed = max(self.speed - overweight, 0)
+        eff_skill = max(self.skill - overweight, 0)
+
+        accuracy_penalty = NON_SPECIALTY_ACCURACY_PENALTY if self.hands.category != self.specialty else 0
+        return eff_speed, eff_skill, accuracy_penalty
 
     def level_up(self) -> dict[str, int]:
         """Повышает уровень персонажа и возвращает словарь прироста характеристик."""
@@ -109,6 +156,11 @@ class Character:
         character.unit_class = data["unit_class"]
         character.sex = data["sex"]
 
+        # Поддержка старых сохранений без полей combat_style и specialty
+        class_cfg = CLASS_DATA.get(data.get("type", ""), {})
+        character.combat_style = data.get("combat_style", class_cfg.get("combat_style", "physical"))
+        character.specialty = data.get("specialty", class_cfg.get("specialty", "sword"))
+
         character.lvl = data["lvl"]
         character.exp = data["exp"]
 
@@ -157,6 +209,8 @@ def _build_unit_class(class_key: str) -> UnitClassConstructor:
                 name=name,
                 unit_class=cfg["unit_class"],
                 growth_rates=cfg["growth_rates"].copy(),
+                combat_style=cfg["combat_style"],
+                specialty=cfg["specialty"],
                 sex=sex,
                 **cfg["base_stats"],
             )

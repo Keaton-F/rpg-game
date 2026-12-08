@@ -2,9 +2,17 @@ from aiogram import F, Router
 from aiogram.filters import Command
 from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
-from bot.keyboards import class_details_kb, guide_classes_kb, guide_menu_kb, guide_stats_kb, stat_details_kb
+from bot.keyboards import (
+    class_details_kb,
+    guide_classes_kb,
+    guide_menu_kb,
+    guide_stats_kb,
+    guide_weapons_kb,
+    stat_details_kb,
+    weapon_cat_details_kb,
+)
 from src.characters import CHARACTER_CLASSES, CLASS_DESCRIPTIONS, STARTING_WEAPONS
-from src.guide_data import BOT_COMMANDS_TEXT, STAT_DESCRIPTIONS
+from src.guide_data import BOT_COMMANDS_TEXT, STAT_DESCRIPTIONS, build_weapon_category_text
 from src.item_data import ITEM_DATA
 
 router = Router()
@@ -143,6 +151,39 @@ async def open_guide_about(callback: CallbackQuery) -> None:
         reply_markup=InlineKeyboardMarkup(
             inline_keyboard=[[InlineKeyboardButton(text="Назад", callback_data="guide")]]
         ),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "guide:weapons")
+async def open_guide_weapons(callback: CallbackQuery) -> None:
+    """Показывает вводное описание категорий оружия и кнопки выбора каждой категории."""
+    if not isinstance(callback.message, Message):
+        return
+    await callback.message.edit_text(
+        "<b>КАТЕГОРИИ ОРУЖИЯ</b>\n\n"
+        "Всё оружие в игре разделено по типам и специализациям. Бойцы могут свободно владеть оружием "
+        "своей категории, с трудом (со штрафом к меткости) использовать смежное оружие своего типа боя, "
+        "и вовсе не способны применять чуждую им стихию или стрелковое снаряжение.\n\n"
+        "Также учитывай <b>вес оружия</b>: если он превышает телосложение героя, разница снизит Скорость и Навык.\n\n"
+        "Выбери категорию, чтобы посмотреть список оружия:",
+        reply_markup=guide_weapons_kb(),
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("guide:weapon_cat:"))
+async def open_guide_weapon_cat_details(callback: CallbackQuery) -> None:
+    """Показывает подробную информацию о выбранной категории оружия."""
+    if not isinstance(callback.message, Message) or not callback.data:
+        return
+    cat_key = callback.data.split(":")[2]
+    text = build_weapon_category_text(cat_key)
+    await callback.message.edit_text(
+        text,
+        reply_markup=weapon_cat_details_kb(),
         parse_mode="HTML",
     )
     await callback.answer()

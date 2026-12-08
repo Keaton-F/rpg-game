@@ -1,3 +1,65 @@
+from src.item_data import ITEM_DATA
+
+WEAPON_CATEGORIES_DATA: dict[str, dict[str, str]] = {
+    "sword": {
+        "name": "Мечи и клинки",
+        "owners": "Шпион, Мечник (без штрафа: другие физики и Лучник — со штрафом к меткости)",
+        "description": "Лёгкое клинковое оружие ближнего боя.",
+    },
+    "spear": {
+        "name": "Копья и древковое",
+        "owners": "Рыцарь, Солдат (без штрафа: другие физики и Лучник — со штрафом к меткости)",
+        "description": "Надёжное древковое оружие.",
+    },
+    "axe": {
+        "name": "Топоры и секиры",
+        "owners": "Наёмник, Разбойник (без штрафа: другие физики и Лучник — со штрафом к меткости)",
+        "description": "Тяжёлое рубящее оружие с высоким уроном.",
+    },
+    "bow": {
+        "name": "Луки (стрелковое)",
+        "owners": "Только Лучник (остальным классам недоступно)",
+        "description": "Стрелковое оружие дальнего боя с высокой точностью и малым весом.",
+    },
+    "elemental": {
+        "name": "Элементальные фолианты",
+        "owners": "Маг (без штрафа: Шаман и Монах — со штрафом к меткости)",
+        "description": "Стихийная магия элементов.",
+    },
+    "dark": {
+        "name": "Тома тьмы",
+        "owners": "Шаман (без штрафа: Маг и Монах — со штрафом к меткости)",
+        "description": "Гримуары тёмной магии.",
+    },
+    "light": {
+        "name": "Фолианты света",
+        "owners": "Монах (без штрафа: Маг и Шаман — со штрафом к меткости)",
+        "description": "Священные фолианты света.",
+    },
+}
+
+
+def build_weapon_category_text(category_key: str) -> str:
+    """Формирует описание выбранной категории оружия и список всех входящих в неё предметов."""
+    cat_info = WEAPON_CATEGORIES_DATA[category_key]
+    weapons_lines = []
+
+    for item in ITEM_DATA.values():
+        if item.get("type") == "weapon" and item.get("category") == category_key:
+            weapons_lines.append(
+                f"• <b>{item['name']}</b> — Урон: {item['damage']} | "
+                f"Вес: {item['weight']} | Прочн: {item['max_durability']}"
+            )
+
+    weapons_block = "\n".join(weapons_lines) if weapons_lines else "Нет доступных образцов."
+    return (
+        f"<b>Категория: {cat_info['name']}</b>\n\n"
+        f"<i>{cat_info['description']}</i>\n\n"
+        f"<b>Кто может использовать:</b>\n{cat_info['owners']}\n\n"
+        f"<b>Оружие этой категории:</b>\n{weapons_block}"
+    )
+
+
 STAT_DESCRIPTIONS: dict[str, dict[str, str]] = {
     "health": {
         "name": "Здоровье (ОЗ)",

@@ -246,8 +246,9 @@ def show_item_details(player, slot_index):
 
     if choice == "1":
         if isinstance(item, Weapon):
-            equip_item(player, slot_index)
-            return "equipped"
+            if equip_item(player, slot_index):
+                return "equipped"
+            return None
 
         if use_item(player, slot_index):
             return "used"
@@ -293,15 +294,18 @@ def use_item(player, slot_index):
 
 
 def equip_item(player, slot_index):
-    """
-    Меняет выбранный предмет в инвентаре с предметом в руках.
-    """
+    """Меняет выбранный предмет в инвентаре с предметом в руках."""
     item = player.inventory.slots[slot_index]
+    can_equip, reason = player.can_equip_weapon(item)
+    if not can_equip:
+        print(f"\nНевозможно экипировать: {reason}")
+        return False
 
     player.inventory.slots[slot_index] = player.hands
     player.hands = item
 
     print(f"\nПредмет «{player.hands.name}» экипирован.")
+    return True
 
 
 def handle_empty_slot(player, slot_index):
