@@ -209,7 +209,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
             "сокрушительные удары, жертвуя точностью и защитой."
         ),
         "base_stats": {
-            "health": 20,
+            "health": 30,
             "strength": 7,
             "intelligence": 1,
             "armor": 1,
@@ -220,7 +220,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
             "constitution": 7,
         },
         "growth_rates": {
-            "health": 60,
+            "health": 70,
             "strength": 65,
             "intelligence": 5,
             "armor": 15,
@@ -289,3 +289,12 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
 }
+
+ENEMY_DEFEAT_QUOTES: list[str] = [
+    "Невероятно... Твоя сила...",
+    "Н-невозможно! Как же так...",
+    "Гх... Проиграл.",
+    "Мы.. ещё сразимся..",
+    "Ахх ты! ..сволочь.",
+    "Твою же...",
+]

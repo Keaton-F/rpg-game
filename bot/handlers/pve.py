@@ -1,4 +1,5 @@
 import asyncio
+import random
 from typing import Any
 
 from aiogram import Bot, F, Router
@@ -10,9 +11,12 @@ from bot.keyboards import back_to_menu_kb, battle_kb
 from bot.state import ACTIVE_BATTLES
 from src.battle import attack_steps
 from src.characters import Character
+from src.class_data import ENEMY_DEFEAT_QUOTES
 from src.factories import create_enemy
 
 router = Router()
+
+BATTLE_LINE = "══════════════════════"
 
 
 def format_battle_hud(player: Character, enemy: Character, log_text: str = "") -> str:
@@ -20,7 +24,7 @@ def format_battle_hud(player: Character, enemy: Character, log_text: str = "") -
     header = (
         f"<b>{player.name}</b> ({player.unit_class}) — {player.health}/{player.max_health}\n"
         f"<b>{enemy.name}</b> ({enemy.unit_class}, ур. {enemy.lvl}) — {enemy.health}/{enemy.max_health}\n"
-        f"{'—' * 24}\n"
+        f"{'—' * 22}\n"
     )
     return header + (log_text if log_text else "Выбери действие:")
 
@@ -33,7 +37,7 @@ async def send_steps_sequentially(chat_id: int, bot: Bot, steps: list[str]) -> N
 
 
 async def handle_pve_victory(chat_id: int, bot: Bot, db: Database, user_id: int, battle: dict[str, Any]) -> None:
-    """Обрабатывает победу игрока в PvE: начисляет опыт, восстанавливает здоровье и сохраняет прогресс."""
+    """Обрабатывает победу игрока в PvE: сохраняет баннер победы в чате и выводит реплику врага."""
     player: Character = battle["player"]
     enemy: Character = battle["enemy"]
 
@@ -46,8 +50,16 @@ async def handle_pve_victory(chat_id: int, bot: Bot, db: Database, user_id: int,
     lvl_up_text = format_level_up_table(player, old_lvl, gains)
     await bot.send_message(
         chat_id,
-        f"<b>{enemy.name} повержен! Победа!</b>\n"
-        f"Получено опыта: +{battle['exp']}{lvl_up_text}\nЗдоровье восстановлено.",
+        f"<b>{BATTLE_LINE}\n        ПОБЕДА!\n{BATTLE_LINE}</b>\n\n"
+        f"<b>{enemy.name}</b> ({enemy.unit_class}) повержен!\n"
+        f"Получено опыта: +{battle['exp']}{lvl_up_text}",
+        parse_mode="HTML",
+    )
+
+    quote = random.choice(ENEMY_DEFEAT_QUOTES)
+    await bot.send_message(
+        chat_id,
+        f"<b>{enemy.name}</b> ({enemy.unit_class}): <i>«{quote}»</i>\n\nЗдоровье восстановлено.",
         reply_markup=back_to_menu_kb(),
         parse_mode="HTML",
     )
@@ -56,7 +68,7 @@ async def handle_pve_victory(chat_id: int, bot: Bot, db: Database, user_id: int,
 async def finish_pve_turn_after_enemy(
     callback: CallbackQuery, db: Database, battle: dict[str, Any], prefix_steps: list[str]
 ) -> None:
-    """Завершает раунд PvE: выводит действия игрока, выполняет ответный ход врага и проверяет исход боя."""
+    """Завершает раунд PvE: сохраняет историю хода, выполняет ответный ход врага и проверяет исход боя."""
     if not isinstance(callback.message, Message) or not callback.bot:
         return
 
@@ -67,7 +79,7 @@ async def finish_pve_turn_after_enemy(
     enemy: Character = battle["enemy"]
 
     try:
-        await callback.message.delete()
+        await callback.message.edit_reply_markup(reply_markup=None)
     except Exception:
         pass
 
@@ -78,20 +90,23 @@ async def finish_pve_turn_after_enemy(
 
     battle["exp"] += 2
 
-    # Если враг добил игрока
     if player.health <= 0:
         ACTIVE_BATTLES.pop(user_id, None)
         player.health = player.max_health
         await db.save_player(user_id, player)
         await bot.send_message(
             chat_id,
-            f"<b>{player.name} теряет сознание... Поражение!</b>\nЗдоровье восстановлено.",
+            f"<b>{BATTLE_LINE}\n      ПОРАЖЕНИЕ\n{BATTLE_LINE}</b>",
+            parse_mode="HTML",
+        )
+        await bot.send_message(
+            chat_id,
+            f"<b>{player.name}</b> теряет сознание...\nЗдоровье восстановлено.",
             reply_markup=back_to_menu_kb(),
             parse_mode="HTML",
         )
         return
 
-    # Если игрок добил врага контратакой во время его хода
     if enemy.health <= 0:
         await handle_pve_victory(chat_id, bot, db, user_id, battle)
         return
@@ -106,7 +121,7 @@ async def finish_pve_turn_after_enemy(
 
 @router.callback_query(F.data == "battle_pve")
 async def start_pve(callback: CallbackQuery, db: Database) -> None:
-    """Инициализирует новую PvE-дуэль против случайного бота."""
+    """Инициализирует новую PvE-дуэль против случайного бота с визуальным разделителем начала боя."""
     if not isinstance(callback.message, Message):
         return
 
@@ -123,8 +138,9 @@ async def start_pve(callback: CallbackQuery, db: Database) -> None:
         "inv_action": False,
     }
 
+    banner = f"<b>{BATTLE_LINE}\n      НАЧАЛО БОЯ\n{BATTLE_LINE}</b>\n\n"
     await callback.message.edit_text(
-        format_battle_hud(player, enemy, "<b>Бой начался!</b> Твой ход."),
+        banner + format_battle_hud(player, enemy, "Твой ход:"),
         reply_markup=battle_kb(),
         parse_mode="HTML",
     )
@@ -152,7 +168,7 @@ async def pve_attack(callback: CallbackQuery, db: Database) -> None:
 
     if enemy.health <= 0:
         try:
-            await callback.message.delete()
+            await callback.message.edit_reply_markup(reply_markup=None)
         except Exception:
             pass
 
@@ -234,9 +250,17 @@ async def pve_flee(callback: CallbackQuery, db: Database) -> None:
 
     lvl_up_text = format_level_up_table(player, old_lvl, gains)
 
-    await callback.message.edit_text(
-        f"<b>{player.name}</b> покидает сражение.\n"
-        f"Получено опыта: +{gained}{lvl_up_text}\nЗдоровье восстановлено.",
+    try:
+        await callback.message.edit_reply_markup(reply_markup=None)
+    except Exception:
+        pass
+
+    await callback.message.answer(
+        f"<b>{BATTLE_LINE}\n        ПОБЕГ\n{BATTLE_LINE}</b>\n\n" f"Получено опыта: +{gained}{lvl_up_text}",
+        parse_mode="HTML",
+    )
+    await callback.message.answer(
+        f"<b>{player.name}</b> покидает сражение.\nЗдоровье восстановлено.",
         reply_markup=back_to_menu_kb(),
         parse_mode="HTML",
     )

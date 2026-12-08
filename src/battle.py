@@ -138,7 +138,7 @@ def attack_steps(attacker, defender) -> list[str]:
     if dice <= accuracy:
         critical_dice = random.randint(1, 100)
         if critical_dice <= critical_chance:
-            header = f"<b>{attacker.name} в ярости! Сокрушительный критический удар!</b>"
+            header = f"<b>{attacker.name} в ярости! Взгляд полон гнева.. Сокрушительный удар!</b>"
             attack_power *= 2
         else:
             header = "<b>Успешная атака!</b>"
