@@ -6,6 +6,7 @@ from src.inventory import Inventory
 from src.items import Item, Weapon
 
 NON_SPECIALTY_ACCURACY_PENALTY = 15
+MAX_LEVEL = 50
 
 
 class Character:
@@ -26,14 +27,20 @@ class Character:
         constitution: int,
         growth_rates: dict[str, int],
         combat_style: str = "physical",
-        specialty: str = "sword",
+        specialties: list[str] | None = None,
+        is_mounted: bool = False,
+        weight_penalty_mult: float = 1.0,
+        tier: str = "base",
         sex: str = "male",
     ) -> None:
         """Инициализирует характеристики, специализацию, уровень и пустой инвентарь персонажа."""
         self.name = name
         self.unit_class = unit_class
+        self.tier = tier
         self.combat_style = combat_style
-        self.specialty = specialty
+        self.specialties = specialties if specialties is not None else ["sword"]
+        self.is_mounted = is_mounted
+        self.weight_penalty_mult = weight_penalty_mult
         self.sex = sex
 
         self.lvl = 1
@@ -55,6 +62,11 @@ class Character:
         self.hands: Item | None = None
         self.inventory = Inventory()
 
+    @property
+    def has_ranged_weapon(self) -> bool:
+        """Возвращает True, если в руках у персонажа экипировано оружие дальнего боя."""
+        return isinstance(self.hands, Weapon) and self.hands.can_ranged
+
     def can_equip_weapon(self, weapon: Weapon) -> tuple[bool, str]:
         """
         Проверяет, может ли персонаж экипировать указанное оружие.
@@ -68,11 +80,9 @@ class Character:
                 )
             return True, ""
 
-        # Физические и стрелковые классы не могут использовать магию
         if weapon.damage_type != "physical":
             return False, f"Класс «{self.unit_class}» не владеет магией и не может использовать фолианты."
 
-        # Обычные физики не могут брать стрелковое оружие (луки доступны только Лучнику)
         if self.combat_style == "physical" and weapon.category == "bow":
             return False, f"Класс «{self.unit_class}» не обучен стрельбе из лука."
 
@@ -80,7 +90,7 @@ class Character:
 
     def get_effective_stats(self) -> tuple[int, int, int]:
         """
-        Рассчитывает боевые Скорость и Навык с учётом перевеса оружия,
+        Рассчитывает боевые Скорость и Навык с учётом перевеса оружия (и множителя перевеса класса),
         а также штраф к финальной меткости при использовании чужой категории оружия.
 
         Возвращает:
@@ -89,15 +99,20 @@ class Character:
         if not isinstance(self.hands, Weapon):
             return self.speed, self.skill, 0
 
-        overweight = max(self.hands.weight - self.constitution, 0)
+        raw_overweight = max(self.hands.weight - self.constitution, 0)
+        overweight = int(raw_overweight * self.weight_penalty_mult)
+
         eff_speed = max(self.speed - overweight, 0)
         eff_skill = max(self.skill - overweight, 0)
 
-        accuracy_penalty = NON_SPECIALTY_ACCURACY_PENALTY if self.hands.category != self.specialty else 0
+        accuracy_penalty = NON_SPECIALTY_ACCURACY_PENALTY if self.hands.category not in self.specialties else 0
         return eff_speed, eff_skill, accuracy_penalty
 
     def level_up(self) -> dict[str, int]:
-        """Повышает уровень персонажа и возвращает словарь прироста характеристик."""
+        """Повышает уровень персонажа (не выше MAX_LEVEL) и возвращает словарь прироста характеристик."""
+        if self.lvl >= MAX_LEVEL:
+            return {}
+
         old_stats = {
             "health": self.max_health,
             "strength": self.strength,
@@ -136,14 +151,21 @@ class Character:
 
     def gain_exp(self, amount: int) -> dict[str, int]:
         """Начисляет опыт и возвращает суммарный прирост характеристик при повышении уровня."""
+        if self.lvl >= MAX_LEVEL:
+            self.exp = 0
+            return {}
+
         self.exp += amount
         total_gains: dict[str, int] = {}
 
-        while self.exp >= 100:
+        while self.exp >= 100 and self.lvl < MAX_LEVEL:
             self.exp -= 100
             gains = self.level_up()
             for stat, diff in gains.items():
                 total_gains[stat] = total_gains.get(stat, 0) + diff
+
+        if self.lvl >= MAX_LEVEL:
+            self.exp = 0
 
         return total_gains
 
@@ -166,7 +188,6 @@ class Character:
         self.inventory.currency -= spent_gold
         self.health += affordable_hp
 
-        # Если персонаж остался с 0 ОЗ из-за нехватки золота, поднимаем до 1 ОЗ бесплатно
         if self.health <= 0:
             self.health = 1
 
@@ -181,10 +202,19 @@ class Character:
         character.unit_class = data["unit_class"]
         character.sex = data["sex"]
 
-        # Поддержка старых сохранений без полей combat_style и specialty
         class_cfg = CLASS_DATA.get(data.get("type", ""), {})
+        character.tier = data.get("tier", class_cfg.get("tier", "base"))
         character.combat_style = data.get("combat_style", class_cfg.get("combat_style", "physical"))
-        character.specialty = data.get("specialty", class_cfg.get("specialty", "sword"))
+
+        if "specialties" in data:
+            character.specialties = data["specialties"]
+        elif "specialty" in data:
+            character.specialties = [data["specialty"]]
+        else:
+            character.specialties = list(class_cfg.get("specialties", ["sword"]))
+
+        character.is_mounted = data.get("is_mounted", class_cfg.get("is_mounted", False))
+        character.weight_penalty_mult = data.get("weight_penalty_mult", class_cfg.get("weight_penalty_mult", 1.0))
 
         character.lvl = data["lvl"]
         character.exp = data["exp"]
@@ -235,7 +265,10 @@ def _build_unit_class(class_key: str) -> UnitClassConstructor:
                 unit_class=cfg["unit_class"],
                 growth_rates=cfg["growth_rates"].copy(),
                 combat_style=cfg["combat_style"],
-                specialty=cfg["specialty"],
+                specialties=list(cfg["specialties"]),
+                is_mounted=cfg["is_mounted"],
+                weight_penalty_mult=cfg["weight_penalty_mult"],
+                tier=cfg["tier"],
                 sex=sex,
                 **cfg["base_stats"],
             )
@@ -247,6 +280,12 @@ def _build_unit_class(class_key: str) -> UnitClassConstructor:
 
 CHARACTER_CLASSES: dict[str, UnitClassConstructor] = {key: _build_unit_class(key) for key in CLASS_DATA}
 
-STARTING_WEAPONS: dict[str, str] = {key: str(cfg["starting_weapon"]) for key, cfg in CLASS_DATA.items()}
+BASE_CHARACTER_CLASSES: dict[str, UnitClassConstructor] = {
+    key: cls for key, cls in CHARACTER_CLASSES.items() if CLASS_DATA[key].get("tier") == "base"
+}
 
+PROMOTED_CHARACTER_CLASSES: dict[str, UnitClassConstructor] = {
+    key: cls for key, cls in CHARACTER_CLASSES.items() if CLASS_DATA[key].get("tier") == "promoted"
+}
+STARTING_WEAPONS: dict[str, str] = {key: str(cfg["starting_weapon"]) for key, cfg in CLASS_DATA.items()}
 CLASS_DESCRIPTIONS: dict[str, str] = {key: str(cfg["description"]) for key, cfg in CLASS_DATA.items()}

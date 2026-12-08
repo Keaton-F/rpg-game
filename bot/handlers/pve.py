@@ -43,6 +43,11 @@ def format_heal_notice(player: Character, healed_hp: int, spent_gold: int) -> st
     return f"Не хватило золота на лечение (ОЗ: {player.health}/{player.max_health})."
 
 
+def can_use_ranged_shot(player: Character) -> bool:
+    """Возвращает True, если у Лучника в руках оружие дальнего боя (у Кочевника выстрел встроен в обычную атаку)."""
+    return player.__class__.__name__ == "Archer" and player.has_ranged_weapon
+
+
 async def send_steps_sequentially(chat_id: int, bot: Bot, steps: list[str]) -> None:
     """Последовательно отправляет этапы атаки отдельными сообщениями с небольшой задержкой."""
     for step in steps:
@@ -137,7 +142,7 @@ async def finish_pve_turn_after_enemy(
     await bot.send_message(
         chat_id,
         format_battle_hud(player, enemy, "Раунд завершён. Твой ход:"),
-        reply_markup=battle_kb(),
+        reply_markup=battle_kb(can_use_ranged_shot(player)),
         parse_mode="HTML",
     )
 
@@ -164,16 +169,16 @@ async def start_pve(callback: CallbackQuery, db: Database) -> None:
     banner = f"<b>{BATTLE_LINE}\n      НАЧАЛО БОЯ\n{BATTLE_LINE}</b>\n\n"
     await callback.message.edit_text(
         banner + format_battle_hud(player, enemy, "Твой ход:"),
-        reply_markup=battle_kb(),
+        reply_markup=battle_kb(can_use_ranged_shot(player)),
         parse_mode="HTML",
     )
     await callback.answer()
 
 
-@router.callback_query(F.data == "pve:attack")
+@router.callback_query(F.data.in_({"pve:attack", "pve:ranged"}))
 async def pve_attack(callback: CallbackQuery, db: Database) -> None:
-    """Обрабатывает удар игрока в PvE-дуэли и проверяет победу."""
-    if not isinstance(callback.message, Message) or not callback.bot:
+    """Обрабатывает обычный удар или выстрел на дистанции игрока в PvE-дуэли."""
+    if not isinstance(callback.message, Message) or not callback.bot or not callback.data:
         return
 
     user_id = callback.from_user.id
@@ -186,7 +191,8 @@ async def pve_attack(callback: CallbackQuery, db: Database) -> None:
     player: Character = battle["player"]
     enemy: Character = battle["enemy"]
 
-    player_steps = attack_steps(player, enemy)
+    ranged_shot = callback.data == "pve:ranged"
+    player_steps = attack_steps(player, enemy, ranged_shot=ranged_shot)
     battle["exp"] += 10
 
     if enemy.health <= 0:
@@ -245,7 +251,7 @@ async def pve_analyze(callback: CallbackQuery) -> None:
 
     await callback.message.edit_text(
         format_battle_hud(p, e, analysis),
-        reply_markup=battle_kb(),
+        reply_markup=battle_kb(can_use_ranged_shot(p)),
         parse_mode="HTML",
     )
     await callback.answer()

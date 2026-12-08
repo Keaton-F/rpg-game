@@ -4,7 +4,7 @@ from src.items import Weapon
 from src.ui import show_battle_analysis, show_inventory
 
 
-def attack(attacker, defender):
+def attack(attacker, defender, ranged_shot: bool = False):
     """
     Выполняет атаку одного персонажа на другого и возвращает
     кортеж: (количество_урона, текстовый_лог_атаки).
@@ -25,6 +25,12 @@ def attack(attacker, defender):
     _, atk_skill, acc_penalty = attacker.get_effective_stats()
     def_speed, def_skill, _ = defender.get_effective_stats()
 
+    is_nomad_ranged = attacker.__class__.__name__ == "Nomad" and attacker.has_ranged_weapon
+    if is_nomad_ranged:
+        acc_penalty += 10
+    elif ranged_shot and attacker.has_ranged_weapon:
+        acc_penalty += 15
+
     accuracy = int(60 + (atk_skill - def_speed) * 5 + attacker.luck - acc_penalty + 0.5)
     accuracy = max(0, accuracy)
 
@@ -37,8 +43,14 @@ def attack(attacker, defender):
 
     dice = random.randint(1, 100)
 
+    action_title = (
+        f"{attacker.name} совершает выстрел на дистанции!"
+        if (is_nomad_ranged or (ranged_shot and attacker.has_ranged_weapon))
+        else f"{attacker.name} атакует!"
+    )
+
     log = [
-        f"{attacker.name} атакует!",
+        action_title,
         f"{'Меткость атакующего:':<25}{accuracy}%",
         f"{'Шанс крит. попадания:':<25}{critical_chance}%",
         f"{'Урон атакующего:':<25}{attack_power + weapon_damage}",
@@ -90,11 +102,18 @@ def attack(attacker, defender):
     return damage, "\n".join(log)
 
 
-def try_counterattack(attacker, defender):
+def try_counterattack(attacker, defender, ranged_shot: bool = False):
     """
-    Проверяет возможность контратаки защищающегося персонажа с учётом эффективной скорости.
-    Возвращает текстовый лог контратаки или пустую строку.
+    Проверяет возможность контратаки защищающегося персонажа.
+    При выстреле на дистанции (или атаке Кочевника с луком) ответить может только боец с дальнобойным оружием.
     """
+    is_ranged_evade = (attacker.__class__.__name__ == "Nomad" and attacker.has_ranged_weapon) or (
+        ranged_shot and attacker.has_ranged_weapon
+    )
+
+    if is_ranged_evade and not defender.has_ranged_weapon:
+        return ""
+
     atk_speed, _, _ = attacker.get_effective_stats()
     def_speed, _, _ = defender.get_effective_stats()
 
@@ -111,9 +130,9 @@ def try_counterattack(attacker, defender):
     return ""
 
 
-def attack_steps(attacker, defender) -> list[str]:
+def attack_steps(attacker, defender, ranged_shot: bool = False) -> list[str]:
     """
-    Выполняет атаку с учётом перевеса, специализации и вампиризма,
+    Выполняет атаку с учётом дистанции, перевеса, специализации и вампиризма,
     возвращая список отдельных сообщений-этапов.
     """
     steps = []
@@ -134,6 +153,14 @@ def attack_steps(attacker, defender) -> list[str]:
     _, atk_skill, acc_penalty = attacker.get_effective_stats()
     def_speed, def_skill, _ = defender.get_effective_stats()
 
+    is_nomad_ranged = attacker.__class__.__name__ == "Nomad" and attacker.has_ranged_weapon
+    is_ranged_evade = is_nomad_ranged or (ranged_shot and attacker.has_ranged_weapon)
+
+    if is_nomad_ranged:
+        acc_penalty += 10
+    elif ranged_shot and attacker.has_ranged_weapon:
+        acc_penalty += 15
+
     accuracy = max(0, int(60 + (atk_skill - def_speed) * 5 + attacker.luck - acc_penalty + 0.5))
     convert = 0.0
     if accuracy > 100:
@@ -143,8 +170,13 @@ def attack_steps(attacker, defender) -> list[str]:
     critical_chance = int((atk_skill / max(def_skill, 1)) * 3 + convert + attacker.luck + 0.5)
 
     # Блок 1: Объявление атаки
+    header_action = (
+        f"<b>{attacker.name}</b> совершает выстрел на дистанции!"
+        if is_ranged_evade
+        else f"<b>{attacker.name}</b> атакует!"
+    )
     steps.append(
-        f"<b>{attacker.name}</b> атакует!\n"
+        f"{header_action}\n"
         f"Меткость: {accuracy}% | Шанс крита: {critical_chance}%\n"
         f"Сила удара: {attack_power + weapon_damage} | Защита врага: {defense}"
     )
@@ -193,19 +225,22 @@ def attack_steps(attacker, defender) -> list[str]:
             f"ОЗ {defender.name}: <b>{defender.health}/{defender.max_health}</b>"
         )
 
-    # Блоки 3 и 4: Контратака (если защитник жив)
+    # Блоки 3 и 4: Контратака (если защитник жив и дистанция позволяет ответить)
     if defender.health > 0:
-        atk_speed, _, _ = attacker.get_effective_stats()
-        def_speed_now, _, _ = defender.get_effective_stats()
+        if is_ranged_evade and not defender.has_ranged_weapon:
+            steps.append(f"<i>{defender.name} не может контратаковать на такой дистанции!</i>")
+        else:
+            atk_speed, _, _ = attacker.get_effective_stats()
+            def_speed_now, _, _ = defender.get_effective_stats()
 
-        chance = max(0, min(20 + (def_speed_now - atk_speed) * 5, 100))
-        health_percent = int(defender.health / (defender.max_health / 100) + 0.5)
-        chance = int(chance / 100 * health_percent + 0.5)
+            chance = max(0, min(20 + (def_speed_now - atk_speed) * 5, 100))
+            health_percent = int(defender.health / (defender.max_health / 100) + 0.5)
+            chance = int(chance / 100 * health_percent + 0.5)
 
-        if random.randint(1, 100) <= chance:
-            counter_steps = attack_steps(defender, attacker)
-            counter_steps[0] = f"<b>КОНТРАТАКА!</b>\n{counter_steps[0]}"
-            steps.extend(counter_steps[:2])
+            if random.randint(1, 100) <= chance:
+                counter_steps = attack_steps(defender, attacker)
+                counter_steps[0] = f"<b>КОНТРАТАКА!</b>\n{counter_steps[0]}"
+                steps.extend(counter_steps[:2])
 
     return steps
 

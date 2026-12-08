@@ -162,12 +162,22 @@ async def pvp_close_inventory(message: Message) -> None:
 
     if duel["inv_action"]:
         duel["inv_action"] = False
-        duel["turn"] = enemy_id
         hands = player.hands.name if player.hands else "голые руки"
-        await message.answer(
-            format_pvp_hud(duel, f"<b>{player.name}</b> меняет снаряжение (в руках: <b>{hands}</b>)."),
-            parse_mode="HTML",
-        )
+        if player.is_mounted:
+            await message.answer(
+                format_pvp_hud(
+                    duel,
+                    f"<b>{player.name}</b> на скаку меняет снаряжение (в руках: <b>{hands}</b>). "
+                    f"Ход продолжается!",
+                ),
+                parse_mode="HTML",
+            )
+        else:
+            duel["turn"] = enemy_id
+            await message.answer(
+                format_pvp_hud(duel, f"<b>{player.name}</b> меняет снаряжение (в руках: <b>{hands}</b>)."),
+                parse_mode="HTML",
+            )
     else:
         await message.answer(
             format_pvp_hud(duel, f"<b>{player.name}</b> закрыл инвентарь без изменений. Его ход продолжается."),

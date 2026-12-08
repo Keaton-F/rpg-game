@@ -1,7 +1,7 @@
 import random
 from typing import Any
 
-from src.characters import CHARACTER_CLASSES, STARTING_WEAPONS, Character, UnitClassConstructor
+from src.characters import BASE_CHARACTER_CLASSES, STARTING_WEAPONS, Character, UnitClassConstructor
 from src.item_data import ITEM_DATA
 from src.items import Item, Weapon
 from src.progression import set_level
@@ -54,7 +54,7 @@ def create_player(character_class: UnitClassConstructor, name: str, sex: str = "
 
 def create_enemy(player: Character) -> Character:
     """Создаёт случайного противника с уровнем в диапазоне ±2 от уровня игрока."""
-    enemy_class = random.choice(list(CHARACTER_CLASSES.values()))
+    enemy_class = random.choice(list(BASE_CHARACTER_CLASSES.values()))
     created_enemy = enemy_class("Враг")
 
     weapon_id = STARTING_WEAPONS[enemy_class.__name__]

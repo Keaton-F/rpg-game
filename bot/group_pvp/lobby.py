@@ -118,7 +118,12 @@ async def respond_duel(message: Message, db: Database) -> None:
     if not p1 or not p2:
         return
 
-    first_turn = challenger_id if p1.speed >= p2.speed else target_id
+    if p1.has_ranged_weapon and not p2.has_ranged_weapon:
+        first_turn = challenger_id
+    elif p2.has_ranged_weapon and not p1.has_ranged_weapon:
+        first_turn = target_id
+    else:
+        first_turn = challenger_id if p1.speed >= p2.speed else target_id
 
     duel = {
         "chat_id": message.chat.id,

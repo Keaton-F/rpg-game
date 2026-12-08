@@ -3,7 +3,7 @@ from aiogram.types import CallbackQuery, Message
 
 from bot.db import Database
 from bot.handlers.profile import show_menu
-from bot.handlers.pve import battle_kb, finish_pve_turn_after_enemy, format_battle_hud
+from bot.handlers.pve import battle_kb, can_use_ranged_shot, finish_pve_turn_after_enemy, format_battle_hud
 from bot.keyboards import empty_slot_kb, inventory_kb, item_details_kb
 from bot.state import ACTIVE_BATTLES
 from src.characters import Character
@@ -77,7 +77,7 @@ async def inspect_slot(callback: CallbackQuery, db: Database) -> None:
                 details += f"\n<b>Недоступно:</b> {reason}\n"
             else:
                 warnings = []
-                if item.category != player.specialty:
+                if item.category not in player.specialties:
                     warnings.append("чужая специализация (-15% к меткости)")
                 overweight = max(item.weight - player.constitution, 0)
                 if overweight > 0:
@@ -187,7 +187,7 @@ async def use_or_equip_slot(callback: CallbackQuery, db: Database) -> None:
 
 @router.callback_query(F.data == "inv:close")
 async def close_inventory(callback: CallbackQuery, db: Database) -> None:
-    """Закрывает инвентарь: возвращает в меню или передаёт ход противнику, если менялось оружие."""
+    """Закрывает инвентарь: возвращает в меню, сохраняет ход всаднику или передаёт ход противнику."""
     if not isinstance(callback.message, Message):
         return
 
@@ -203,13 +203,24 @@ async def close_inventory(callback: CallbackQuery, db: Database) -> None:
     if battle.get("inv_action"):
         battle["inv_action"] = False
         hands = player.hands.name if player.hands else "голые руки"
-        await finish_pve_turn_after_enemy(
-            callback, db, battle, [f"{player.name} меняет снаряжение (в руках: <b>{hands}</b>)."]
-        )
+        if player.is_mounted:
+            await callback.message.edit_text(
+                format_battle_hud(
+                    player,
+                    enemy,
+                    f"<b>{player.name}</b> на скаку меняет снаряжение (в руках: <b>{hands}</b>). Ход сохраняется!",
+                ),
+                reply_markup=battle_kb(can_use_ranged_shot(player)),
+                parse_mode="HTML",
+            )
+        else:
+            await finish_pve_turn_after_enemy(
+                callback, db, battle, [f"{player.name} меняет снаряжение (в руках: <b>{hands}</b>)."]
+            )
     else:
         await callback.message.edit_text(
             format_battle_hud(player, enemy, "Ты закрыл инвентарь. Твой ход!"),
-            reply_markup=battle_kb(),
+            reply_markup=battle_kb(can_use_ranged_shot(player)),
             parse_mode="HTML",
         )
     await callback.answer()

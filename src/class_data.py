@@ -2,10 +2,13 @@ from typing import Any
 
 CLASS_DATA: dict[str, dict[str, Any]] = {
     "Spy": {
+        "tier": "base",
         "unit_class": "Шпион",
         "starting_weapon": "sword",
         "combat_style": "physical",
-        "specialty": "sword",
+        "specialties": ["sword"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
             "Мастер скрытности и молниеносных выпадов. Обладает высочайшей скоростью и отличным навыком, "
             "благодаря чему часто уклоняется и контратакует, но уступает в защите."
@@ -33,10 +36,13 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Knight": {
+        "tier": "base",
         "unit_class": "Рыцарь",
         "starting_weapon": "spear",
         "combat_style": "physical",
-        "specialty": "spear",
+        "specialties": ["spear"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
             "Тяжелобронированный воин передовой. Высокий запас здоровья и крепкая броня позволяют уверенно "
             "держать удар, однако низкая мобильность помешает уклоняться от мощных атак."
@@ -64,13 +70,16 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Mercenary": {
+        "tier": "base",
         "unit_class": "Наёмник",
         "starting_weapon": "axe",
         "combat_style": "physical",
-        "specialty": "axe",
+        "specialties": ["axe", "sword"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
-            "Сбалансированный боец с хорошим здоровьем, силой и скоростью. Уверенно чувствует себя в затяжных "
-            "дуэлях и стабильно попадает по цели."
+            "Универсальный боец, одинаково уверенно владеющий топорами и мечами без штрафов. "
+            "Хорошо сбалансирован по здоровью, силе и скорости."
         ),
         "base_stats": {
             "health": 21,
@@ -95,10 +104,13 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Mage": {
+        "tier": "base",
         "unit_class": "Маг",
         "starting_weapon": "fire_tome",
         "combat_style": "magical",
-        "specialty": "elemental",
+        "specialties": ["elemental"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
             "Заклинатель стихий. Наносит магический урон, игнорирующий физическую броню, но обладает слабым "
             "здоровьем и почти не защищён от физических атак."
@@ -125,10 +137,13 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Shaman": {
+        "tier": "base",
         "unit_class": "Шаман",
         "starting_weapon": "dark_tome",
         "combat_style": "magical",
-        "specialty": "dark",
+        "specialties": ["dark"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
             "Адепт тёмной магии с колоссальным интеллектом и высоким сопротивлением чарам. Медлителен, но каждый "
             "его удар несёт огромную угрозу."
@@ -155,10 +170,13 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Monk": {
+        "tier": "base",
         "unit_class": "Монах",
         "starting_weapon": "light_tome",
         "combat_style": "magical",
-        "specialty": "light",
+        "specialties": ["light"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
             "Духовный воин с высоким сопротивлением магии и отличным навыком. Полагается на точность магии света "
             "и веру, компенсируя скромный запас здоровья."
@@ -185,10 +203,13 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Swordsman": {
+        "tier": "base",
         "unit_class": "Мечник",
         "starting_weapon": "sword",
         "combat_style": "physical",
-        "specialty": "sword",
+        "specialties": ["sword"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
             "Искусный дуэлянт. Сочетает высокую скорость, смертоносный навык и достойную силу, что делает его "
             "мастером критических ударов и контратак."
@@ -216,10 +237,13 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Bandit": {
+        "tier": "base",
         "unit_class": "Разбойник",
         "starting_weapon": "axe",
         "combat_style": "physical",
-        "specialty": "axe",
+        "specialties": ["axe"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
             "Свирепый боец с огромной физической силой и высоким здоровьем. Предпочитает тяжёлые топоры и "
             "сокрушительные удары, жертвуя точностью и защитой."
@@ -227,7 +251,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "base_stats": {
             "health": 30,
             "strength": 7,
-            "intelligence": 1,
+            "intelligence": 0,
             "armor": 1,
             "resistance": 0,
             "speed": 5,
@@ -247,13 +271,16 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Soldier": {
+        "tier": "base",
         "unit_class": "Солдат",
         "starting_weapon": "spear",
         "combat_style": "physical",
-        "specialty": "spear",
+        "specialties": ["spear"],
+        "is_mounted": False,
+        "weight_penalty_mult": 0.5,
         "description": (
-            "Закалённый пехотинец с самым большим запасом здоровья и надёжной броней. Универсален и устойчив в "
-            "ближнем бою."
+            "Закалённый пехотинец с большим запасом здоровья и надёжной броней. Благодаря армейской выучке "
+            "штраф за перевес оружия у солдата снижен вдвое."
         ),
         "base_stats": {
             "health": 26,
@@ -278,18 +305,21 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         },
     },
     "Archer": {
+        "tier": "base",
         "unit_class": "Лучник",
         "starting_weapon": "bow",
         "combat_style": "ranged",
-        "specialty": "bow",
+        "specialties": ["bow"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
         "description": (
-            "Меткий стрелок с выдающимся навыком и высокой удачей. Редко промахивается и часто наносит критические "
-            "удары, уязвим в ближнем бою."
+            "Меткий стрелок, всегда ходящий первым против бойцов ближнего боя. Умеет совершать «Выстрел» на "
+            "дистанции: избегает контратаки ближнего боя ценой -15% к меткости."
         ),
         "base_stats": {
             "health": 17,
             "strength": 4,
-            "intelligence": 3,
+            "intelligence": 1,
             "armor": 1,
             "resistance": 1,
             "speed": 7,
@@ -308,13 +338,115 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
             "luck": 20,
         },
     },
+    "Cavalier": {
+        "tier": "base",
+        "unit_class": "Всадник",
+        "starting_weapon": "spear",
+        "combat_style": "physical",
+        "specialties": ["spear", "sword"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Мобильный конный рыцарь, свободно владеющий копьями и мечами. Обладает хорошей скоростью и умением "
+            "менять оружие в бою без потери хода, но уступает пехоте в точности на скаку."
+        ),
+        "base_stats": {
+            "health": 20,
+            "strength": 5,
+            "intelligence": 1,
+            "armor": 4,
+            "resistance": 1,
+            "speed": 7,
+            "skill": 4,
+            "luck": 2,
+            "constitution": 8,
+        },
+        "growth_rates": {
+            "health": 60,
+            "strength": 45,
+            "intelligence": 5,
+            "armor": 35,
+            "resistance": 15,
+            "speed": 65,
+            "skill": 30,
+            "luck": 20,
+        },
+    },
+    "Nomad": {
+        "tier": "base",
+        "unit_class": "Кочевник",
+        "starting_weapon": "bow",
+        "combat_style": "ranged",
+        "specialties": ["bow"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Степной конный лучник. Всегда ходит первым против ближнего боя, меняет оружие без потери хода и "
+            "стреляет на скаку (всегда избегает контратаки ближнего боя, но получает -10% к меткости)."
+        ),
+        "base_stats": {
+            "health": 17,
+            "strength": 4,
+            "intelligence": 0,
+            "armor": 1,
+            "resistance": 1,
+            "speed": 9,
+            "skill": 6,
+            "luck": 3,
+            "constitution": 6,
+        },
+        "growth_rates": {
+            "health": 50,
+            "strength": 35,
+            "intelligence": 10,
+            "armor": 20,
+            "resistance": 20,
+            "speed": 65,
+            "skill": 65,
+            "luck": 25,
+        },
+    },
+    "WyvernRider": {
+        "tier": "base",
+        "unit_class": "Вивернайт",
+        "starting_weapon": "spear",
+        "combat_style": "physical",
+        "specialties": ["spear"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Грозный всадник на виверне с высокой силой, крепкой бронёй и скоростью полёта. Меняет оружие без "
+            "потери хода, но уязвим к магии и уступает в точности."
+        ),
+        "base_stats": {
+            "health": 22,
+            "strength": 7,
+            "intelligence": 0,
+            "armor": 5,
+            "resistance": 0,
+            "speed": 7,
+            "skill": 4,
+            "luck": 1,
+            "constitution": 9,
+        },
+        "growth_rates": {
+            "health": 65,
+            "strength": 55,
+            "intelligence": 5,
+            "armor": 50,
+            "resistance": 10,
+            "speed": 55,
+            "skill": 30,
+            "luck": 15,
+        },
+    },
 }
 
 ENEMY_DEFEAT_QUOTES: list[str] = [
     "Невероятно... Твоя сила...",
     "Н-невозможно! Как же так...",
     "Гх... Проиграл.",
-    "Мы.. ещё сразимся..",
-    "Ахх ты! ..сволочь.",
+    "Слишком.. сильно...",
+    "Ах-х ты! ..сволочь.",
     "Твою же...",
 ]

@@ -31,6 +31,12 @@ def format_pvp_hud(duel: dict[str, Any], log_text: str) -> str:
     current = p1 if current_id == duel["p1_id"] else p2
     current_mention = format_user_mention(current_id, current.name)
 
+    cmds = (
+        "удар | выстрел | инвентарь | анализ | сдаться"
+        if (current.__class__.__name__ == "Archer" and current.has_ranged_weapon)
+        else "удар | инвентарь | анализ | сдаться"
+    )
+
     return (
         f"<b>ДУЭЛЬ</b>\n"
         f"[1] <b>{p1.name}</b> ({p1.unit_class}) — ОЗ: {p1.health}/{p1.max_health}\n"
@@ -38,7 +44,7 @@ def format_pvp_hud(duel: dict[str, Any], log_text: str) -> str:
         f"{'—' * 24}\n"
         f"{log_text}\n\n"
         f"Ходит: <b>{current_mention}</b>\n"
-        f"<i>Команды: удар | инвентарь | анализ | сдаться</i>"
+        f"<i>Команды: {cmds}</i>"
     )
 
 

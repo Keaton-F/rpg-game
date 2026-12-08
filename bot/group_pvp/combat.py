@@ -17,10 +17,10 @@ from src.battle import attack_steps
 router = Router()
 
 
-@router.message(F.text.lower() == "удар")
+@router.message(F.text.lower().in_({"удар", "выстрел"}))
 async def pvp_attack(message: Message, db: Database) -> None:
     """Выполняет атаку текущего дуэлянта, пошагово отправляет этапы удара и проверяет исход боя."""
-    if not message.from_user or not message.bot:
+    if not message.from_user or not message.bot or not message.text:
         return
 
     user_id = message.from_user.id
@@ -42,7 +42,12 @@ async def pvp_attack(message: Message, db: Database) -> None:
 
     attacker, defender, enemy_id = get_duel_actors(duel, user_id)
 
-    steps = attack_steps(attacker, defender)
+    is_ranged_cmd = message.text.lower() == "выстрел"
+    if is_ranged_cmd and not (attacker.__class__.__name__ == "Archer" and attacker.has_ranged_weapon):
+        await message.reply("Команда <b>выстрел</b> доступна только Лучнику с луком в руках.", parse_mode="HTML")
+        return
+
+    steps = attack_steps(attacker, defender, ranged_shot=is_ranged_cmd)
     duel["exp"][user_id] += 10
 
     for step in steps:

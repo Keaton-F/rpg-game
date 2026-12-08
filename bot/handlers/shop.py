@@ -148,7 +148,7 @@ async def preview_shop_item(callback: CallbackQuery, db: Database) -> None:
             lines.append(f"\n<b>Внимание:</b> {reason}")
         else:
             warnings = []
-            if item.category != player.specialty:
+            if item.category not in player.specialties:
                 warnings.append("чужая специализация (-15% к меткости)")
             overweight = max(item.weight - player.constitution, 0)
             if overweight > 0:

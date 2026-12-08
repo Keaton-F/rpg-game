@@ -1,6 +1,6 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from src.characters import CHARACTER_CLASSES
+from src.characters import BASE_CHARACTER_CLASSES
 from src.guide_data import STAT_DESCRIPTIONS, WEAPON_CATEGORIES_DATA
 from src.items import Weapon
 
@@ -32,7 +32,7 @@ def sex_kb() -> InlineKeyboardMarkup:
 def classes_kb() -> InlineKeyboardMarkup:
     buttons = []
     row = []
-    for class_key, class_cls in CHARACTER_CLASSES.items():
+    for class_key, class_cls in BASE_CHARACTER_CLASSES.items():
         ru_name = class_cls("").unit_class
         row.append(InlineKeyboardButton(text=ru_name, callback_data=f"class:{class_key}"))
         if len(row) == 2:
@@ -47,13 +47,15 @@ def back_to_menu_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="В меню", callback_data="menu")]])
 
 
-def battle_kb() -> InlineKeyboardMarkup:
+def battle_kb(can_ranged_shot: bool = False) -> InlineKeyboardMarkup:
+    attack_row = [InlineKeyboardButton(text="Удар", callback_data="pve:attack")]
+    if can_ranged_shot:
+        attack_row.append(InlineKeyboardButton(text="Выстрел", callback_data="pve:ranged"))
+    attack_row.append(InlineKeyboardButton(text="Инвентарь", callback_data="inv:open"))
+
     return InlineKeyboardMarkup(
         inline_keyboard=[
-            [
-                InlineKeyboardButton(text="Удар", callback_data="pve:attack"),
-                InlineKeyboardButton(text="Инвентарь", callback_data="inv:open"),
-            ],
+            attack_row,
             [
                 InlineKeyboardButton(text="Анализ врага", callback_data="pve:analyze"),
                 InlineKeyboardButton(text="Побег", callback_data="pve:flee"),
@@ -126,7 +128,7 @@ def guide_menu_kb() -> InlineKeyboardMarkup:
 def guide_classes_kb() -> InlineKeyboardMarkup:
     buttons = []
     row = []
-    for class_key, class_cls in CHARACTER_CLASSES.items():
+    for class_key, class_cls in BASE_CHARACTER_CLASSES.items():
         ru_name = class_cls("").unit_class
         row.append(InlineKeyboardButton(text=ru_name, callback_data=f"guide:class:{class_key}"))
         if len(row) == 2:
