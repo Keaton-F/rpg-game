@@ -11,6 +11,7 @@ def main_menu_kb() -> InlineKeyboardMarkup:
             [InlineKeyboardButton(text="Дуэль с ботом (PvE)", callback_data="battle_pve")],
             [InlineKeyboardButton(text="Статистика", callback_data="stats")],
             [InlineKeyboardButton(text="Инвентарь", callback_data="inv:open")],
+            [InlineKeyboardButton(text="Магазин", callback_data="shop:open")],
             [InlineKeyboardButton(text="Справочник", callback_data="guide")],
             [InlineKeyboardButton(text="Удалить персонажа", callback_data="delete:ask")],
         ]
@@ -71,14 +72,18 @@ def inventory_kb(player) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
-def item_details_kb(slot_index: int, item) -> InlineKeyboardMarkup:
+def item_details_kb(slot_index: int, item, in_battle: bool = False) -> InlineKeyboardMarkup:
     action_text = "🗡 Экипировать" if isinstance(item, Weapon) else "Использовать"
-    return InlineKeyboardMarkup(
-        inline_keyboard=[
-            [InlineKeyboardButton(text=action_text, callback_data=f"inv:use:{slot_index}")],
-            [InlineKeyboardButton(text="Назад к слотам", callback_data="inv:open")],
-        ]
-    )
+    buttons = [[InlineKeyboardButton(text=action_text, callback_data=f"inv:use:{slot_index}")]]
+
+    if not in_battle:
+        sell_price = item.get_sell_price()
+        buttons.append(
+            [InlineKeyboardButton(text=f"Продать (+{sell_price} зол.)", callback_data=f"inv:sell:{slot_index}")]
+        )
+
+    buttons.append([InlineKeyboardButton(text="Назад к слотам", callback_data="inv:open")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
 def empty_slot_kb(slot_index: int, has_hands: bool) -> InlineKeyboardMarkup:

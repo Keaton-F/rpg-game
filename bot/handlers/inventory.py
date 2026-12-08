@@ -85,9 +85,10 @@ async def inspect_slot(callback: CallbackQuery, db: Database) -> None:
                 if warnings:
                     details += f"\n<b>Штрафы при ношении:</b> {', '.join(warnings)}\n"
 
+        in_battle = callback.from_user.id in ACTIVE_BATTLES
         await callback.message.edit_text(
             details,
-            reply_markup=item_details_kb(slot_index, item),
+            reply_markup=item_details_kb(slot_index, item, in_battle=in_battle),
             parse_mode="HTML",
         )
     await callback.answer()
@@ -212,3 +213,35 @@ async def close_inventory(callback: CallbackQuery, db: Database) -> None:
             parse_mode="HTML",
         )
     await callback.answer()
+
+
+@router.callback_query(F.data.startswith("inv:sell:"))
+async def sell_inventory_slot(callback: CallbackQuery, db: Database) -> None:
+    """Продаёт предмет из выбранного слота инвентаря (вне боя) с учётом налога 20% и прочности."""
+    if not callback.data:
+        return
+
+    user_id = callback.from_user.id
+    if user_id in ACTIVE_BATTLES:
+        await callback.answer("Нельзя продавать предметы во время боя!", show_alert=True)
+        return
+
+    slot_index = int(callback.data.split(":")[2])
+    player = await db.load_player(user_id)
+    if not player:
+        return
+
+    item = player.inventory.slots[slot_index]
+    if item is None:
+        await callback.answer("Слот уже пуст!", show_alert=True)
+        return
+
+    sell_price = item.get_sell_price()
+    item_name = item.name
+
+    player.inventory.slots[slot_index] = None
+    player.inventory.currency += sell_price
+    await db.save_player(user_id, player)
+
+    await callback.answer(f"Продано: {item_name} (+{sell_price} зол.)")
+    await open_inventory(callback, db)
