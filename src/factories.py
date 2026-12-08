@@ -40,8 +40,9 @@ def create_item_from_data(item_data: dict[str, Any] | None) -> Item | None:
 
 
 def create_player(character_class: UnitClassConstructor, name: str, sex: str = "male", level: int = 1) -> Character:
-    """Создаёт персонажа игрока, выдаёт стартовое оружие и прокачивает до целевого уровня."""
+    """Создаёт персонажа игрока, выдаёт стартовое оружие, начальный капитал и прокачивает до целевого уровня."""
     created_player = character_class(name, sex)
+    created_player.inventory.currency = 1000
 
     weapon_id = STARTING_WEAPONS[character_class.__name__]
     created_player.hands = create_item(weapon_id)

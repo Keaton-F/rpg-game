@@ -147,6 +147,31 @@ class Character:
 
         return total_gains
 
+    def heal_after_battle(self, cost_per_hp: int = 5) -> tuple[int, int]:
+        """
+        Восстанавливает здоровье персонажа после боя за золото (5 монет за 1 ОЗ).
+        Если золота не хватает на полное лечение — лечит на доступную сумму (минимум до 1 ОЗ).
+
+        Возвращает:
+            tuple[int, int]: (восстановлено_ОЗ, потрачено_золота).
+        """
+        missing_hp = max(self.max_health - self.health, 0)
+        if missing_hp == 0:
+            self.health = max(self.health, 1)
+            return 0, 0
+
+        affordable_hp = min(missing_hp, self.inventory.currency // cost_per_hp)
+        spent_gold = affordable_hp * cost_per_hp
+
+        self.inventory.currency -= spent_gold
+        self.health += affordable_hp
+
+        # Если персонаж остался с 0 ОЗ из-за нехватки золота, поднимаем до 1 ОЗ бесплатно
+        if self.health <= 0:
+            self.health = 1
+
+        return affordable_hp, spent_gold
+
     @classmethod
     def from_dict(cls, data: dict[str, Any]) -> "Character":
         """Восстанавливает экземпляр персонажа из словаря сохранения."""
