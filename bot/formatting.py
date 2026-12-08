@@ -1,3 +1,5 @@
+import html
+
 STAT_LABELS = [
     ("health", "Макс. ОЗ"),
     ("strength", "Сила"),
@@ -58,3 +60,9 @@ def format_level_up_table(player, old_lvl: int, gains: dict[str, int]) -> str:
 
     table = "\n".join(rows)
     return f"\n\n<b>УРОВЕНЬ ПОВЫШЕН!</b>\n<pre>{table}</pre>"
+
+
+def format_user_mention(user_id: int, label: str) -> str:
+    """Создаёт кликабельное Telegram-упоминание пользователя по его ID с безопасным экранированием текста."""
+    safe_label = html.escape(label)
+    return f'<a href="tg://user?id={user_id}">{safe_label}</a>'

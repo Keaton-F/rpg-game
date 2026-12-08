@@ -4,7 +4,7 @@ from aiogram import Bot
 from aiogram.types import Message
 
 from bot.db import Database
-from bot.formatting import format_level_up_table
+from bot.formatting import format_level_up_table, format_user_mention
 from bot.state import ACTIVE_PVP, PENDING_DUELS
 from src.characters import Character
 
@@ -27,7 +27,9 @@ def format_pvp_hud(duel: dict[str, Any], log_text: str) -> str:
     """Формирует статус-сообщение текущей PvP-дуэли с указанием активного игрока."""
     p1: Character = duel["p1"]
     p2: Character = duel["p2"]
-    current = p1 if duel["turn"] == duel["p1_id"] else p2
+    current_id: int = duel["turn"]
+    current = p1 if current_id == duel["p1_id"] else p2
+    current_mention = format_user_mention(current_id, current.name)
 
     return (
         f"<b>ДУЭЛЬ</b>\n"
@@ -35,7 +37,7 @@ def format_pvp_hud(duel: dict[str, Any], log_text: str) -> str:
         f"[2] <b>{p2.name}</b> ({p2.unit_class}) — ОЗ: {p2.health}/{p2.max_health}\n"
         f"{'—' * 24}\n"
         f"{log_text}\n\n"
-        f"Ходит: <b>{current.name}</b>\n"
+        f"Ходит: <b>{current_mention}</b>\n"
         f"<i>Команды: удар | инвентарь | анализ | сдаться</i>"
     )
 
@@ -89,9 +91,11 @@ async def finish_pvp_duel(db: Database, duel: dict[str, Any], winner_id: int, lo
     lvl_text = format_level_up_table(winner, old_lvl, winner_gains)
     loser_lvl_text = format_level_up_table(loser, loser_old_lvl, loser_gains)
 
+    winner_mention = format_user_mention(winner_id, winner.name)
+
     return (
         f"{final_log}\n\n"
-        f"<b>Победитель: {winner.name}!</b>\n"
+        f"<b>Победитель: {winner_mention}!</b>\n"
         f"Опыт: {winner.name} (+{win_exp}), {loser.name} (+{lose_exp}).\n"
         f"Здоровье обоих дуэлянтов полностью восстановлено."
         f"{lvl_text}{loser_lvl_text}"

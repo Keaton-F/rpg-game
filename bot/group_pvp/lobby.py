@@ -3,6 +3,7 @@ from aiogram.filters import Command
 from aiogram.types import Message
 
 from bot.db import Database
+from bot.formatting import format_user_mention
 from bot.group_pvp.helpers import format_pvp_hud, is_busy
 from bot.state import ACTIVE_PVP, PENDING_DUELS
 from src.guide_data import BOT_COMMANDS_TEXT
@@ -77,10 +78,13 @@ async def challenge_player(message: Message, db: Database) -> None:
         "chat_id": message.chat.id,
     }
 
+    challenger_mention = format_user_mention(challenger_id, challenger.name)
+    target_mention = format_user_mention(target_id, target.name)
+
     await message.answer(
-        f"<b>{challenger.name}</b> ({challenger.unit_class}, ур. {challenger.lvl}) вызывает на дуэль "
-        f"{target_username} (<b>{target.name}</b>, {target.unit_class}, ур. {target.lvl}).\n\n"
-        f"{target_username}, напиши <b>принять</b> или <b>отказ</b>.",
+        f"<b>{challenger_mention}</b> ({challenger.unit_class}, ур. {challenger.lvl}) вызывает на дуэль "
+        f"<b>{target_mention}</b> ({target.unit_class}, ур. {target.lvl}).\n\n"
+        f"{target_mention}, напиши <b>принять</b> или <b>отказ</b>.",
         parse_mode="HTML",
     )
 
@@ -135,6 +139,27 @@ async def respond_duel(message: Message, db: Database) -> None:
         format_pvp_hud(duel, "<b>Бой начинается!</b> Оба бойца заблокированы от других вызовов до конца боя."),
         parse_mode="HTML",
     )
+
+
+@router.message(F.text.lower().in_({"отмена", "отозвать"}))
+async def cancel_duel(message: Message) -> None:
+    """Позволяет инициатору отозвать свой ожидающий вызов на дуэль."""
+    if not message.from_user:
+        return
+
+    challenger_id = message.from_user.id
+    target_to_remove = None
+
+    for target_id, req in PENDING_DUELS.items():
+        if req["challenger_id"] == challenger_id and req["chat_id"] == message.chat.id:
+            target_to_remove = target_id
+            break
+
+    if target_to_remove is None:
+        return
+
+    PENDING_DUELS.pop(target_to_remove, None)
+    await message.reply("Вызов на дуэль отозван.")
 
 
 @router.message(Command("help"))
