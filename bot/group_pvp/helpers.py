@@ -65,7 +65,7 @@ async def send_duel_msg(bot: Bot, chat_id: int, duel: dict[str, Any], text: str)
 
 
 async def finish_pvp_duel(db: Database, duel: dict[str, Any], winner_id: int, loser_id: int, final_log: str) -> str:
-    """Завершает PvP-дуэль: начисляет опыт, восстанавливает здоровье обоим бойцам и сохраняет прогресс."""
+    """Завершает PvP-дуэль: начисляет опыт и золото, списывает штраф проигравшего и лечит обоих бойцов."""
     p1_id, p2_id = duel["p1_id"], duel["p2_id"]
     ACTIVE_PVP.pop(p1_id, None)
     ACTIVE_PVP.pop(p2_id, None)
@@ -82,8 +82,17 @@ async def finish_pvp_duel(db: Database, duel: dict[str, Any], winner_id: int, lo
     loser_old_lvl = loser.lvl
     loser_gains = loser.gain_exp(lose_exp)
 
-    winner.health = winner.max_health
-    loser.health = loser.max_health
+    # Расчёт наград и штрафов золотом
+    loser_gold_before = loser.inventory.currency
+    loser_loss = int(loser_gold_before * 0.05)
+    winner_reward = 200 + int(loser_gold_before * 0.10)
+
+    loser.inventory.currency = max(loser_gold_before - loser_loss, 0)
+    winner.inventory.currency += winner_reward
+
+    # Платное восстановление здоровья после боя
+    w_healed, w_cost = winner.heal_after_battle()
+    l_healed, l_cost = loser.heal_after_battle()
 
     await db.save_player(winner_id, winner)
     await db.save_player(loser_id, loser)
@@ -97,6 +106,8 @@ async def finish_pvp_duel(db: Database, duel: dict[str, Any], winner_id: int, lo
         f"{final_log}\n\n"
         f"<b>Победитель: {winner_mention}!</b>\n"
         f"Опыт: {winner.name} (+{win_exp}), {loser.name} (+{lose_exp}).\n"
-        f"Здоровье обоих дуэлянтов полностью восстановлено."
+        f"Золото: {winner.name} (+{winner_reward}), {loser.name} (-{loser_loss}).\n"
+        f"Лечение: {winner.name} (+{w_healed} ОЗ за {w_cost} зол.), "
+        f"{loser.name} (+{l_healed} ОЗ за {l_cost} зол.)."
         f"{lvl_text}{loser_lvl_text}"
     )

@@ -29,6 +29,20 @@ def format_battle_hud(player: Character, enemy: Character, log_text: str = "") -
     return header + (log_text if log_text else "Выбери действие:")
 
 
+def format_heal_notice(player: Character, healed_hp: int, spent_gold: int) -> str:
+    """Формирует текстовое уведомление о платном восстановлении здоровья после боя."""
+    if healed_hp == 0 and player.health >= player.max_health:
+        return "Здоровье не пострадало (0 золота)."
+    if player.health >= player.max_health:
+        return f"Вы восстановили здоровье за {spent_gold} золота."
+    if healed_hp > 0:
+        return (
+            f"Восстановлено {healed_hp} ОЗ за {spent_gold} золота "
+            f"(не хватило на полное лечение, ОЗ: {player.health}/{player.max_health})."
+        )
+    return f"Не хватило золота на лечение (ОЗ: {player.health}/{player.max_health})."
+
+
 async def send_steps_sequentially(chat_id: int, bot: Bot, steps: list[str]) -> None:
     """Последовательно отправляет этапы атаки отдельными сообщениями с небольшой задержкой."""
     for step in steps:
@@ -37,29 +51,36 @@ async def send_steps_sequentially(chat_id: int, bot: Bot, steps: list[str]) -> N
 
 
 async def handle_pve_victory(chat_id: int, bot: Bot, db: Database, user_id: int, battle: dict[str, Any]) -> None:
-    """Обрабатывает победу игрока в PvE: сохраняет баннер победы в чате и выводит реплику врага."""
+    """Обрабатывает победу игрока в PvE: начисляет опыт и золото, проводит платное лечение и сохраняет прогресс."""
     player: Character = battle["player"]
     enemy: Character = battle["enemy"]
 
     ACTIVE_BATTLES.pop(user_id, None)
     old_lvl = player.lvl
     gains = player.gain_exp(battle["exp"])
-    player.health = player.max_health
+
+    gold_reward = 100 + player.lvl * 10
+    player.inventory.currency += gold_reward
+    healed_hp, spent_gold = player.heal_after_battle()
+
     await db.save_player(user_id, player)
 
     lvl_up_text = format_level_up_table(player, old_lvl, gains)
+    heal_text = format_heal_notice(player, healed_hp, spent_gold)
+
     await bot.send_message(
         chat_id,
         f"<b>{BATTLE_LINE}\n        ПОБЕДА!\n{BATTLE_LINE}</b>\n\n"
         f"<b>{enemy.name}</b> ({enemy.unit_class}) повержен!\n"
-        f"Получено опыта: +{battle['exp']}{lvl_up_text}",
+        f"Получено опыта: +{battle['exp']}\n"
+        f"Награда: +{gold_reward} золота{lvl_up_text}",
         parse_mode="HTML",
     )
 
     quote = random.choice(ENEMY_DEFEAT_QUOTES)
     await bot.send_message(
         chat_id,
-        f"<b>{enemy.name}</b> ({enemy.unit_class}): <i>«{quote}»</i>\n\nЗдоровье восстановлено.",
+        f"<b>{enemy.name}</b> ({enemy.unit_class}): <i>«{quote}»</i>\n\n{heal_text}",
         reply_markup=back_to_menu_kb(),
         parse_mode="HTML",
     )
@@ -92,8 +113,10 @@ async def finish_pve_turn_after_enemy(
 
     if player.health <= 0:
         ACTIVE_BATTLES.pop(user_id, None)
-        player.health = player.max_health
+        healed_hp, spent_gold = player.heal_after_battle()
         await db.save_player(user_id, player)
+        heal_text = format_heal_notice(player, healed_hp, spent_gold)
+
         await bot.send_message(
             chat_id,
             f"<b>{BATTLE_LINE}\n      ПОРАЖЕНИЕ\n{BATTLE_LINE}</b>",
@@ -101,7 +124,7 @@ async def finish_pve_turn_after_enemy(
         )
         await bot.send_message(
             chat_id,
-            f"<b>{player.name}</b> теряет сознание...\nЗдоровье восстановлено.",
+            f"<b>{player.name}</b> теряет сознание...\n{heal_text}",
             reply_markup=back_to_menu_kb(),
             parse_mode="HTML",
         )
@@ -230,7 +253,7 @@ async def pve_analyze(callback: CallbackQuery) -> None:
 
 @router.callback_query(F.data == "pve:flee")
 async def pve_flee(callback: CallbackQuery, db: Database) -> None:
-    """Досрочно завершает PvE-бой побегом с начислением половины накопленного опыта."""
+    """Досрочно завершает PvE-бой побегом с начислением половины опыта и платным восстановлением здоровья."""
     if not isinstance(callback.message, Message):
         return
 
@@ -245,10 +268,11 @@ async def pve_flee(callback: CallbackQuery, db: Database) -> None:
 
     old_lvl = player.lvl
     gains = player.gain_exp(gained)
-    player.health = player.max_health
+    healed_hp, spent_gold = player.heal_after_battle()
     await db.save_player(user_id, player)
 
     lvl_up_text = format_level_up_table(player, old_lvl, gains)
+    heal_text = format_heal_notice(player, healed_hp, spent_gold)
 
     try:
         await callback.message.edit_reply_markup(reply_markup=None)
@@ -260,7 +284,7 @@ async def pve_flee(callback: CallbackQuery, db: Database) -> None:
         parse_mode="HTML",
     )
     await callback.message.answer(
-        f"<b>{player.name}</b> покидает сражение.\nЗдоровье восстановлено.",
+        f"<b>{player.name}</b> покидает сражение.\n{heal_text}",
         reply_markup=back_to_menu_kb(),
         parse_mode="HTML",
     )

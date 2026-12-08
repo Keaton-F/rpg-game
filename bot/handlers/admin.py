@@ -149,3 +149,44 @@ async def admin_delete_player(message: Message, db: Database) -> None:
         f"Персонаж <b>{target_player.name}</b> ({target_username}) удалён из базы.",
         parse_mode="HTML",
     )
+
+
+@router.message(Command("gold"))
+async def admin_change_gold(message: Message, db: Database) -> None:
+    """Начисляет или списывает золото указанному игроку (например: /gold @user 500 или /gold @user -200)."""
+    if not message.from_user or not message.text or not is_admin(message.from_user.id):
+        return
+
+    parts = message.text.split()
+    if len(parts) != 3:
+        await message.answer("Формат: <code>/gold @username сумма</code> (можно отрицательную)", parse_mode="HTML")
+        return
+
+    _, target_username, amount_str = parts
+    try:
+        amount = int(amount_str)
+    except ValueError:
+        await message.answer("Сумма должна быть целым числом.")
+        return
+
+    target_id, target_player = await db.load_player_by_username(target_username)
+    if not target_player or not target_id:
+        await message.answer(f"Игрок {target_username} не найден в базе.")
+        return
+
+    if target_id in ACTIVE_PVP or target_id in ACTIVE_BATTLES:
+        await message.answer(
+            f"Игрок <b>{target_player.name}</b> сейчас в бою. Дождись окончания сражения.",
+            parse_mode="HTML",
+        )
+        return
+
+    target_player.inventory.currency = max(target_player.inventory.currency + amount, 0)
+    await db.save_player(target_id, target_player)
+
+    action = "начислено" if amount >= 0 else "списано"
+    await message.answer(
+        f"Игроку <b>{target_player.name}</b> ({target_username}) {action} <b>{abs(amount)}</b> золота.\n"
+        f"Текущий баланс: <b>{target_player.inventory.currency}</b>.",
+        parse_mode="HTML",
+    )
