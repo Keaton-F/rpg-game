@@ -1,6 +1,7 @@
 from typing import Any
 
 CLASS_DATA: dict[str, dict[str, Any]] = {
+    # ==================== БАЗОВЫЕ КЛАССЫ (tier: base) ====================
     "Spy": {
         "tier": "base",
         "unit_class": "Шпион",
@@ -9,6 +10,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["sword"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Assassin", "Trickster"],
         "description": (
             "Мастер скрытности и молниеносных выпадов. Обладает высочайшей скоростью и отличным навыком, "
             "благодаря чему часто уклоняется и контратакует, но уступает в защите."
@@ -43,6 +45,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["spear"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["General", "GreatKnight"],
         "description": (
             "Тяжелобронированный воин передовой. Высокий запас здоровья и крепкая броня позволяют уверенно "
             "держать удар, однако низкая мобильность помешает уклоняться от мощных атак."
@@ -77,6 +80,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["axe", "sword"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Sentinel", "Berserker"],
         "description": (
             "Универсальный боец, одинаково уверенно владеющий топорами и мечами без штрафов. "
             "Хорошо сбалансирован по здоровью, силе и скорости."
@@ -111,6 +115,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["elemental"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Sage", "MageKnight"],
         "description": (
             "Заклинатель стихий. Наносит магический урон, игнорирующий физическую броню, но обладает слабым "
             "здоровьем и почти не защищён от физических атак."
@@ -144,6 +149,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["dark"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Druid", "Necromancer"],
         "description": (
             "Адепт тёмной магии с колоссальным интеллектом и высоким сопротивлением чарам. Медлителен, но каждый "
             "его удар несёт огромную угрозу."
@@ -177,6 +183,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["light"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Bishop", "Sage"],
         "description": (
             "Духовный воин с высоким сопротивлением магии и отличным навыком. Полагается на точность магии света "
             "и веру, компенсируя скромный запас здоровья."
@@ -210,6 +217,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["sword"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Swordmaster", "Assassin"],
         "description": (
             "Искусный дуэлянт. Сочетает высокую скорость, смертоносный навык и достойную силу, что делает его "
             "мастером критических ударов и контратак."
@@ -244,6 +252,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["axe"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Berserker", "Destroyer"],
         "description": (
             "Свирепый боец с огромной физической силой и высоким здоровьем. Предпочитает тяжёлые топоры и "
             "сокрушительные удары, жертвуя точностью и защитой."
@@ -278,6 +287,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["spear"],
         "is_mounted": False,
         "weight_penalty_mult": 0.5,
+        "promotes_to": ["Sentinel", "Dragoon"],
         "description": (
             "Закалённый пехотинец с большим запасом здоровья и надёжной броней. Благодаря армейской выучке "
             "штраф за перевес оружия у солдата снижен вдвое."
@@ -312,6 +322,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["bow"],
         "is_mounted": False,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Sniper", "Ranger"],
         "description": (
             "Меткий стрелок, всегда ходящий первым против бойцов ближнего боя. Умеет совершать «Выстрел» на "
             "дистанции: избегает контратаки ближнего боя ценой -15% к меткости."
@@ -346,6 +357,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["spear", "sword"],
         "is_mounted": True,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["Dragoon", "GreatKnight"],
         "description": (
             "Мобильный конный рыцарь, свободно владеющий копьями и мечами. Обладает хорошей скоростью и умением "
             "менять оружие в бою без потери хода, но уступает пехоте в точности на скаку."
@@ -372,40 +384,6 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
             "luck": 20,
         },
     },
-    "Nomad": {
-        "tier": "base",
-        "unit_class": "Кочевник",
-        "starting_weapon": "bow",
-        "combat_style": "ranged",
-        "specialties": ["bow"],
-        "is_mounted": True,
-        "weight_penalty_mult": 1.0,
-        "description": (
-            "Степной конный лучник. Всегда ходит первым против ближнего боя, меняет оружие без потери хода и "
-            "стреляет на скаку (всегда избегает контратаки ближнего боя, но получает -10% к меткости)."
-        ),
-        "base_stats": {
-            "health": 17,
-            "strength": 4,
-            "intelligence": 0,
-            "armor": 1,
-            "resistance": 1,
-            "speed": 9,
-            "skill": 6,
-            "luck": 3,
-            "constitution": 6,
-        },
-        "growth_rates": {
-            "health": 50,
-            "strength": 35,
-            "intelligence": 10,
-            "armor": 20,
-            "resistance": 20,
-            "speed": 65,
-            "skill": 65,
-            "luck": 25,
-        },
-    },
     "WyvernRider": {
         "tier": "base",
         "unit_class": "Вивернайт",
@@ -414,6 +392,7 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
         "specialties": ["spear"],
         "is_mounted": True,
         "weight_penalty_mult": 1.0,
+        "promotes_to": ["WyvernLord", "Reaper"],
         "description": (
             "Грозный всадник на виверне с высокой силой, крепкой бронёй и скоростью полёта. Меняет оружие без "
             "потери хода, но уязвим к магии и уступает в точности."
@@ -438,6 +417,778 @@ CLASS_DATA: dict[str, dict[str, Any]] = {
             "speed": 55,
             "skill": 30,
             "luck": 15,
+        },
+    },
+    # ==================== ПРОДВИНУТЫЕ КЛАССЫ (tier: promoted) ====================
+    "Sniper": {
+        "tier": "promoted",
+        "unit_class": "Снайпер",
+        "starting_weapon": "longbow",
+        "combat_style": "ranged",
+        "specialties": ["bow"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Элитный мастер стрельбы. Всегда атакует с дистанции без штрафа к меткости и без контратаки "
+            "ближнего боя, а каждый 3-й ход совершает гарантированный выстрел (100% меткость)."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "strength": 2,
+            "armor": 1,
+            "resistance": 1,
+            "speed": 2,
+            "skill": 4,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 22,
+            "strength": 7,
+            "intelligence": 1,
+            "armor": 3,
+            "resistance": 2,
+            "speed": 10,
+            "skill": 14,
+            "luck": 4,
+            "constitution": 7,
+        },
+        "growth_rates": {
+            "health": 50,
+            "strength": 35,
+            "intelligence": 10,
+            "armor": 20,
+            "resistance": 15,
+            "speed": 60,
+            "skill": 90,
+            "luck": 25,
+        },
+    },
+    "Ranger": {
+        "tier": "promoted",
+        "unit_class": "Рейнджер",
+        "starting_weapon": "longbow",
+        "combat_style": "ranged",
+        "specialties": ["bow", "sword"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Конный следопыт, одинаково владеющий луками и мечами. Меняет оружие без потери хода, ходит первым "
+            "против ближнего боя и стреляет на скаку без контратаки (штраф всего -5% к меткости)."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "strength": 2,
+            "armor": 1,
+            "resistance": 2,
+            "speed": 3,
+            "skill": 2,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 21,
+            "strength": 7,
+            "intelligence": 1,
+            "armor": 3,
+            "resistance": 3,
+            "speed": 11,
+            "skill": 11,
+            "luck": 4,
+            "constitution": 8,
+        },
+        "growth_rates": {
+            "health": 55,
+            "strength": 40,
+            "intelligence": 10,
+            "armor": 20,
+            "resistance": 20,
+            "speed": 70,
+            "skill": 70,
+            "luck": 25,
+        },
+    },
+    "Dragoon": {
+        "tier": "promoted",
+        "unit_class": "Драгун",
+        "starting_weapon": "pike",
+        "combat_style": "physical",
+        "specialties": ["spear", "sword"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Элитный конный рыцарь-гвардеец, владеющий копьями и мечами. Меняет оружие без потери хода, "
+            "обладает высокой скоростью, крепкой защитой и повышенным сопротивлением магии."
+        ),
+        "promotion_bonuses": {
+            "health": 4,
+            "strength": 2,
+            "armor": 2,
+            "resistance": 3,
+            "speed": 3,
+            "skill": 2,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 25,
+            "strength": 8,
+            "intelligence": 2,
+            "armor": 6,
+            "resistance": 5,
+            "speed": 10,
+            "skill": 8,
+            "luck": 3,
+            "constitution": 10,
+        },
+        "growth_rates": {
+            "health": 65,
+            "strength": 50,
+            "intelligence": 10,
+            "armor": 40,
+            "resistance": 25,
+            "speed": 70,
+            "skill": 45,
+            "luck": 20,
+        },
+    },
+    "GreatKnight": {
+        "tier": "promoted",
+        "unit_class": "Великий рыцарь",
+        "starting_weapon": "pike",
+        "combat_style": "physical",
+        "specialties": ["spear", "sword", "axe"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Тяжелобронированный кавалерист, свободно владеющий мечами, копьями и топорами. Меняет оружие без "
+            "потери хода и сокрушает врагов огромной физической силой и бронёй."
+        ),
+        "promotion_bonuses": {
+            "health": 5,
+            "strength": 3,
+            "armor": 3,
+            "resistance": 1,
+            "speed": 1,
+            "skill": 2,
+            "luck": 0,
+        },
+        "base_stats": {
+            "health": 28,
+            "strength": 10,
+            "intelligence": 1,
+            "armor": 9,
+            "resistance": 3,
+            "speed": 6,
+            "skill": 7,
+            "luck": 2,
+            "constitution": 12,
+        },
+        "growth_rates": {
+            "health": 70,
+            "strength": 55,
+            "intelligence": 5,
+            "armor": 65,
+            "resistance": 25,
+            "speed": 30,
+            "skill": 35,
+            "luck": 15,
+        },
+    },
+    "General": {
+        "tier": "promoted",
+        "unit_class": "Генерал",
+        "starting_weapon": "halberd",
+        "combat_style": "physical",
+        "specialties": ["spear", "axe"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Несокрушимая живая крепость. Владеет копьями и топорами, обладает высочайшей бронёй, здоровьем "
+            "и конституцией, позволяющей без труда носить самое тяжёлое оружие."
+        ),
+        "promotion_bonuses": {
+            "health": 6,
+            "strength": 3,
+            "armor": 4,
+            "resistance": 2,
+            "speed": 1,
+            "skill": 2,
+            "luck": 0,
+        },
+        "base_stats": {
+            "health": 30,
+            "strength": 10,
+            "intelligence": 1,
+            "armor": 11,
+            "resistance": 4,
+            "speed": 5,
+            "skill": 7,
+            "luck": 2,
+            "constitution": 13,
+        },
+        "growth_rates": {
+            "health": 75,
+            "strength": 50,
+            "intelligence": 5,
+            "armor": 75,
+            "resistance": 45,
+            "speed": 15,
+            "skill": 30,
+            "luck": 15,
+        },
+    },
+    "Sentinel": {
+        "tier": "promoted",
+        "unit_class": "Страж",
+        "starting_weapon": "pike",
+        "combat_style": "physical",
+        "specialties": ["spear", "sword", "axe"],
+        "is_mounted": False,
+        "weight_penalty_mult": 0.5,
+        "description": (
+            "Абсолютный универсал ближнего боя: свободно владеет мечами, копьями и топорами, сохраняя вдвое "
+            "сниженный штраф за перевес оружия и превосходя Генерала в скорости и навыке."
+        ),
+        "promotion_bonuses": {
+            "health": 4,
+            "strength": 2,
+            "armor": 2,
+            "resistance": 2,
+            "speed": 3,
+            "skill": 3,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 27,
+            "strength": 8,
+            "intelligence": 2,
+            "armor": 6,
+            "resistance": 3,
+            "speed": 9,
+            "skill": 10,
+            "luck": 2,
+            "constitution": 10,
+        },
+        "growth_rates": {
+            "health": 75,
+            "strength": 45,
+            "intelligence": 5,
+            "armor": 40,
+            "resistance": 20,
+            "speed": 45,
+            "skill": 55,
+            "luck": 15,
+        },
+    },
+    "Berserker": {
+        "tier": "promoted",
+        "unit_class": "Берсерк",
+        "starting_weapon": "battle_axe",
+        "combat_style": "physical",
+        "specialties": ["axe", "sword"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Неистовый воин с топорами и мечами. Не теряет шанс контратаки при низком здоровье и получает "
+            "+1 к урону за каждые 5 потерянных единиц ОЗ."
+        ),
+        "promotion_bonuses": {
+            "health": 5,
+            "strength": 4,
+            "armor": 1,
+            "resistance": 1,
+            "speed": 2,
+            "skill": 2,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 32,
+            "strength": 11,
+            "intelligence": 0,
+            "armor": 3,
+            "resistance": 1,
+            "speed": 8,
+            "skill": 7,
+            "luck": 3,
+            "constitution": 11,
+        },
+        "growth_rates": {
+            "health": 75,
+            "strength": 70,
+            "intelligence": 5,
+            "armor": 20,
+            "resistance": 10,
+            "speed": 45,
+            "skill": 40,
+            "luck": 20,
+        },
+    },
+    "Destroyer": {
+        "tier": "promoted",
+        "unit_class": "Разрушитель",
+        "starting_weapon": "battle_axe",
+        "combat_style": "physical",
+        "specialties": ["axe"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Сокрушитель снаряжения, мастер топоров. Обладает высокой скоростью, бонусом +15% к шансу крита "
+            "и 15% вероятностью разбить оружие врага при попадании, если его прочность ниже 30%."
+        ),
+        "promotion_bonuses": {
+            "health": 4,
+            "strength": 3,
+            "armor": 2,
+            "resistance": 1,
+            "speed": 3,
+            "skill": 3,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 31,
+            "strength": 10,
+            "intelligence": 0,
+            "armor": 4,
+            "resistance": 1,
+            "speed": 9,
+            "skill": 8,
+            "luck": 3,
+            "constitution": 11,
+        },
+        "growth_rates": {
+            "health": 70,
+            "strength": 65,
+            "intelligence": 5,
+            "armor": 25,
+            "resistance": 10,
+            "speed": 50,
+            "skill": 45,
+            "luck": 20,
+        },
+    },
+    "Swordmaster": {
+        "tier": "promoted",
+        "unit_class": "Мастер клинка",
+        "starting_weapon": "steel_sword",
+        "combat_style": "physical",
+        "specialties": ["sword"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Легендарный фехтовальщик. Обладает феноменальной скоростью, точностью и бонусом +20% к шансу "
+            "критического удара."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "strength": 2,
+            "armor": 1,
+            "resistance": 1,
+            "speed": 3,
+            "skill": 4,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 22,
+            "strength": 9,
+            "intelligence": 2,
+            "armor": 3,
+            "resistance": 2,
+            "speed": 13,
+            "skill": 14,
+            "luck": 3,
+            "constitution": 8,
+        },
+        "growth_rates": {
+            "health": 50,
+            "strength": 60,
+            "intelligence": 5,
+            "armor": 25,
+            "resistance": 15,
+            "speed": 80,
+            "skill": 80,
+            "luck": 20,
+        },
+    },
+    "Assassin": {
+        "tier": "promoted",
+        "unit_class": "Ассасин",
+        "starting_weapon": "steel_sword",
+        "combat_style": "physical",
+        "specialties": ["sword"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Неуловимый мастер теней и клинка. Критические удары Ассасина наносят четырёхкратный (4x) урон "
+            "вместо обычного двукратного."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "strength": 2,
+            "armor": 1,
+            "resistance": 1,
+            "speed": 4,
+            "skill": 4,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 21,
+            "strength": 8,
+            "intelligence": 2,
+            "armor": 2,
+            "resistance": 2,
+            "speed": 14,
+            "skill": 13,
+            "luck": 4,
+            "constitution": 7,
+        },
+        "growth_rates": {
+            "health": 45,
+            "strength": 50,
+            "intelligence": 10,
+            "armor": 15,
+            "resistance": 15,
+            "speed": 85,
+            "skill": 80,
+            "luck": 25,
+        },
+    },
+    "Trickster": {
+        "tier": "promoted",
+        "unit_class": "Трикстер",
+        "starting_weapon": "steel_sword",
+        "combat_style": "hybrid_light",
+        "specialties": ["sword", "light"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Ловкий авантюрист, сочетающий клинки и магию света. При попадании с шансом, равным Удаче, "
+            "может незаметно украсть расходник или золото из кошелька противника."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "strength": 1,
+            "intelligence": 3,
+            "armor": 1,
+            "resistance": 2,
+            "speed": 3,
+            "skill": 2,
+            "luck": 3,
+        },
+        "base_stats": {
+            "health": 21,
+            "strength": 6,
+            "intelligence": 7,
+            "armor": 2,
+            "resistance": 5,
+            "speed": 13,
+            "skill": 11,
+            "luck": 7,
+            "constitution": 7,
+        },
+        "growth_rates": {
+            "health": 40,
+            "strength": 35,
+            "intelligence": 45,
+            "armor": 15,
+            "resistance": 30,
+            "speed": 80,
+            "skill": 70,
+            "luck": 45,
+        },
+    },
+    "WyvernLord": {
+        "tier": "promoted",
+        "unit_class": "Владыка виверн",
+        "starting_weapon": "pike",
+        "combat_style": "physical",
+        "specialties": ["spear", "sword"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Повелитель небес на бронированной виверне. Владеет копьями и мечами, меняет оружие без потери "
+            "хода и сокрушает врагов мощной атакой и защитой."
+        ),
+        "promotion_bonuses": {
+            "health": 4,
+            "strength": 3,
+            "armor": 3,
+            "resistance": 1,
+            "speed": 2,
+            "skill": 2,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 27,
+            "strength": 11,
+            "intelligence": 0,
+            "armor": 8,
+            "resistance": 2,
+            "speed": 9,
+            "skill": 7,
+            "luck": 2,
+            "constitution": 12,
+        },
+        "growth_rates": {
+            "health": 70,
+            "strength": 60,
+            "intelligence": 5,
+            "armor": 55,
+            "resistance": 15,
+            "speed": 60,
+            "skill": 40,
+            "luck": 15,
+        },
+    },
+    "Reaper": {
+        "tier": "promoted",
+        "unit_class": "Жнец",
+        "starting_weapon": "pike",
+        "combat_style": "physical",
+        "specialties": ["spear"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Крылатый вестник гибели. Меняет оружие без потери хода, а его критические удары копьём "
+            "наносят сокрушительный четырёхкратный (4x) урон."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "strength": 3,
+            "armor": 1,
+            "resistance": 1,
+            "speed": 3,
+            "skill": 3,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 25,
+            "strength": 10,
+            "intelligence": 0,
+            "armor": 6,
+            "resistance": 2,
+            "speed": 10,
+            "skill": 8,
+            "luck": 2,
+            "constitution": 11,
+        },
+        "growth_rates": {
+            "health": 65,
+            "strength": 60,
+            "intelligence": 5,
+            "armor": 45,
+            "resistance": 15,
+            "speed": 65,
+            "skill": 45,
+            "luck": 20,
+        },
+    },
+    "Sage": {
+        "tier": "promoted",
+        "unit_class": "Мудрец",
+        "starting_weapon": "whirlwind_tome",
+        "combat_style": "magical",
+        "specialties": ["elemental", "light"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Архимаг, постигший гармонию стихий и священного света. Без штрафа использует элементальные и "
+            "светлые фолианты с огромным интеллектом и точностью."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "intelligence": 4,
+            "armor": 1,
+            "resistance": 3,
+            "speed": 2,
+            "skill": 3,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 20,
+            "strength": 2,
+            "intelligence": 11,
+            "armor": 2,
+            "resistance": 9,
+            "speed": 8,
+            "skill": 10,
+            "luck": 2,
+            "constitution": 7,
+        },
+        "growth_rates": {
+            "health": 50,
+            "strength": 15,
+            "intelligence": 75,
+            "resistance": 65,
+            "speed": 45,
+            "skill": 55,
+            "luck": 20,
+        },
+    },
+    "MageKnight": {
+        "tier": "promoted",
+        "unit_class": "Магический рыцарь",
+        "starting_weapon": "whirlwind_tome",
+        "combat_style": "hybrid_elemental",
+        "specialties": ["elemental", "sword"],
+        "is_mounted": True,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Чародей-всадник, одинаково свободно владеющий стихийными фолиантами и мечами. Меняет оружие "
+            "на скаку без потери хода, подбирая физический или магический урон под защиту врага."
+        ),
+        "promotion_bonuses": {
+            "health": 4,
+            "strength": 3,
+            "intelligence": 3,
+            "armor": 2,
+            "resistance": 2,
+            "speed": 2,
+            "skill": 2,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 23,
+            "strength": 7,
+            "intelligence": 9,
+            "armor": 4,
+            "resistance": 7,
+            "speed": 9,
+            "skill": 8,
+            "luck": 2,
+            "constitution": 9,
+        },
+        "growth_rates": {
+            "health": 55,
+            "strength": 35,
+            "intelligence": 65,
+            "armor": 30,
+            "resistance": 50,
+            "speed": 50,
+            "skill": 50,
+            "luck": 15,
+        },
+    },
+    "Druid": {
+        "tier": "promoted",
+        "unit_class": "Друид",
+        "starting_weapon": "dark_tome",
+        "combat_style": "magical",
+        "specialties": ["dark", "elemental"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Повелитель древних тайн, объединивший тёмную и элементальную магию. Обладает колоссальной "
+            "магической мощью и высокой защитой от заклинаний."
+        ),
+        "promotion_bonuses": {
+            "health": 4,
+            "intelligence": 4,
+            "armor": 1,
+            "resistance": 3,
+            "speed": 2,
+            "skill": 2,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 23,
+            "strength": 3,
+            "intelligence": 12,
+            "armor": 2,
+            "resistance": 10,
+            "speed": 6,
+            "skill": 7,
+            "luck": 3,
+            "constitution": 8,
+        },
+        "growth_rates": {
+            "health": 60,
+            "strength": 20,
+            "intelligence": 85,
+            "resistance": 75,
+            "speed": 25,
+            "skill": 35,
+            "luck": 15,
+        },
+    },
+    "Necromancer": {
+        "tier": "promoted",
+        "unit_class": "Некромант",
+        "starting_weapon": "nosferatu_tome",
+        "combat_style": "magical",
+        "specialties": ["dark"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Владыка тёмных ритуалов. Похищает 20% от нанесённого урона при любой атаке (вместе с томом "
+            "«Носферату» вампиризм достигает 70%)."
+        ),
+        "promotion_bonuses": {
+            "health": 4,
+            "intelligence": 4,
+            "armor": 2,
+            "resistance": 3,
+            "speed": 1,
+            "skill": 2,
+            "luck": 1,
+        },
+        "base_stats": {
+            "health": 24,
+            "strength": 3,
+            "intelligence": 13,
+            "armor": 3,
+            "resistance": 10,
+            "speed": 5,
+            "skill": 7,
+            "luck": 3,
+            "constitution": 8,
+        },
+        "growth_rates": {
+            "health": 60,
+            "strength": 20,
+            "intelligence": 90,
+            "resistance": 75,
+            "speed": 20,
+            "skill": 30,
+            "luck": 15,
+        },
+    },
+    "Bishop": {
+        "tier": "promoted",
+        "unit_class": "Епископ",
+        "starting_weapon": "radiance_tome",
+        "combat_style": "magical",
+        "specialties": ["light"],
+        "is_mounted": False,
+        "weight_penalty_mult": 1.0,
+        "description": (
+            "Высший иерарх света. Почти неуязвим для вражеской магии, обладает выдающимся навыком и удачей."
+        ),
+        "promotion_bonuses": {
+            "health": 3,
+            "intelligence": 3,
+            "armor": 1,
+            "resistance": 5,
+            "speed": 2,
+            "skill": 3,
+            "luck": 3,
+        },
+        "base_stats": {
+            "health": 19,
+            "strength": 2,
+            "intelligence": 10,
+            "armor": 2,
+            "resistance": 13,
+            "speed": 7,
+            "skill": 11,
+            "luck": 6,
+            "constitution": 6,
+        },
+        "growth_rates": {
+            "health": 45,
+            "strength": 15,
+            "intelligence": 60,
+            "resistance": 85,
+            "speed": 35,
+            "skill": 70,
+            "luck": 30,
         },
     },
 }

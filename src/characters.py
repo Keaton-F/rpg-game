@@ -7,6 +7,7 @@ from src.items import Item, Weapon
 
 NON_SPECIALTY_ACCURACY_PENALTY = 15
 MAX_LEVEL = 50
+PROMOTION_MIN_LEVEL = 30
 
 
 class Character:
@@ -72,6 +73,16 @@ class Character:
         Проверяет, может ли персонаж экипировать указанное оружие.
         Возвращает кортеж (разрешено_ли, текст_ошибки_если_запрещено).
         """
+        if self.combat_style == "hybrid_light":
+            if weapon.category in {"sword", "light"}:
+                return True, ""
+            return False, f"Класс «{self.unit_class}» использует только клинки и магию света."
+
+        if self.combat_style == "hybrid_elemental":
+            if weapon.category in {"sword", "elemental"}:
+                return True, ""
+            return False, f"Класс «{self.unit_class}» использует только клинки и элементальную магию."
+
         if self.combat_style == "magical":
             if weapon.damage_type != "magical":
                 return (
@@ -108,6 +119,60 @@ class Character:
         accuracy_penalty = NON_SPECIALTY_ACCURACY_PENALTY if self.hands.category not in self.specialties else 0
         return eff_speed, eff_skill, accuracy_penalty
 
+    def can_promote(self) -> tuple[bool, str]:
+        """Проверяет, может ли персонаж пройти продвижение класса."""
+        if self.tier != "base":
+            return False, "Персонаж уже достиг продвинутого класса!"
+        if self.lvl < PROMOTION_MIN_LEVEL:
+            return False, f"Продвижение доступно с {PROMOTION_MIN_LEVEL}-го уровня (сейчас: {self.lvl})."
+        options = CLASS_DATA.get(self.__class__.__name__, {}).get("promotes_to", [])
+        if not options:
+            return False, "Для этого класса не заданы варианты продвижения."
+        return True, ""
+
+    def promote(self, target_class_key: str) -> dict[str, int]:
+        """
+        Переводит персонажа в выбранный продвинутый класс:
+        сбрасывает уровень до 1, начисляет разовые бонусы к характеристикам,
+        поднимает конституцию до базы нового класса и обновляет способности.
+        """
+        can_prom, reason = self.can_promote()
+        if not can_prom:
+            raise ValueError(reason)
+
+        allowed_targets: list[str] = CLASS_DATA[self.__class__.__name__]["promotes_to"]
+        if target_class_key not in allowed_targets or target_class_key not in CLASS_DATA:
+            raise ValueError(f"Недопустимый класс для продвижения: {target_class_key}")
+
+        target_cfg = CLASS_DATA[target_class_key]
+        bonuses: dict[str, int] = target_cfg.get("promotion_bonuses", {})
+        gains: dict[str, int] = {}
+
+        for stat, bonus in bonuses.items():
+            if stat == "health":
+                self.max_health += bonus
+                self.health += bonus
+            else:
+                setattr(self, stat, getattr(self, stat) + bonus)
+            gains[stat] = bonus
+
+        target_base_con = int(target_cfg["base_stats"]["constitution"])
+        if target_base_con > self.constitution:
+            gains["constitution"] = target_base_con - self.constitution
+            self.constitution = target_base_con
+
+        self.lvl = 1
+        self.exp = 0
+        self.tier = "promoted"
+        self.unit_class = str(target_cfg["unit_class"])
+        self.combat_style = str(target_cfg["combat_style"])
+        self.specialties = list(target_cfg["specialties"])
+        self.is_mounted = bool(target_cfg["is_mounted"])
+        self.weight_penalty_mult = float(target_cfg["weight_penalty_mult"])
+        self.growth_rates = dict(target_cfg["growth_rates"])
+
+        self.__class__ = cast(type[Character], CHARACTER_CLASSES[target_class_key])
+        return gains
     def level_up(self) -> dict[str, int]:
         """Повышает уровень персонажа (не выше MAX_LEVEL) и возвращает словарь прироста характеристик."""
         if self.lvl >= MAX_LEVEL:
@@ -287,5 +352,7 @@ BASE_CHARACTER_CLASSES: dict[str, UnitClassConstructor] = {
 PROMOTED_CHARACTER_CLASSES: dict[str, UnitClassConstructor] = {
     key: cls for key, cls in CHARACTER_CLASSES.items() if CLASS_DATA[key].get("tier") == "promoted"
 }
+
 STARTING_WEAPONS: dict[str, str] = {key: str(cfg["starting_weapon"]) for key, cfg in CLASS_DATA.items()}
+
 CLASS_DESCRIPTIONS: dict[str, str] = {key: str(cfg["description"]) for key, cfg in CLASS_DATA.items()}
