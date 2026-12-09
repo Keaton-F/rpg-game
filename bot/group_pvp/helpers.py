@@ -31,11 +31,12 @@ def format_pvp_hud(duel: dict[str, Any], log_text: str) -> str:
     current = p1 if current_id == duel["p1_id"] else p2
     current_mention = format_user_mention(current_id, current.name)
 
-    cmds = (
-        "удар | выстрел | инвентарь | анализ | сдаться"
-        if (current.__class__.__name__ == "Archer" and current.has_ranged_weapon)
-        else "удар | инвентарь | анализ | сдаться"
-    )
+    if current.__class__.__name__ == "Sniper" and current.has_ranged_weapon:
+        cmds = "выстрел | инвентарь | анализ | сдаться"
+    elif current.__class__.__name__ == "Archer" and current.has_ranged_weapon:
+        cmds = "удар | выстрел | инвентарь | анализ | сдаться"
+    else:
+        cmds = "удар | инвентарь | анализ | сдаться"
 
     return (
         f"<b>ДУЭЛЬ</b>\n"

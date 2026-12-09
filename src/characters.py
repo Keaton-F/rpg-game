@@ -173,6 +173,7 @@ class Character:
 
         self.__class__ = cast(type[Character], CHARACTER_CLASSES[target_class_key])
         return gains
+
     def level_up(self) -> dict[str, int]:
         """Повышает уровень персонажа (не выше MAX_LEVEL) и возвращает словарь прироста характеристик."""
         if self.lvl >= MAX_LEVEL:

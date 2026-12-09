@@ -13,6 +13,7 @@ from src.battle import attack_steps
 from src.characters import Character
 from src.class_data import ENEMY_DEFEAT_QUOTES
 from src.factories import create_enemy
+from src.items import Item, Weapon
 
 router = Router()
 
@@ -44,8 +45,42 @@ def format_heal_notice(player: Character, healed_hp: int, spent_gold: int) -> st
 
 
 def can_use_ranged_shot(player: Character) -> bool:
-    """Возвращает True, если у Лучника в руках оружие дальнего боя (у Кочевника выстрел встроен в обычную атаку)."""
+    """Возвращает True, если у Лучника в руках оружие дальнего боя."""
     return player.__class__.__name__ == "Archer" and player.has_ranged_weapon
+
+
+def is_sniper_ranged(player: Character) -> bool:
+    """Возвращает True, если Снайпер держит оружие дальнего боя (удар заменяется на выстрел)."""
+    return player.__class__.__name__ == "Sniper" and player.has_ranged_weapon
+
+
+def _add_item_to_free_slot(player: Character, item: Item) -> bool:
+    """Пытается положить предмет в первый свободный слот игрока. Возвращает True при успехе."""
+    for idx, slot in enumerate(player.inventory.slots):
+        if slot is None:
+            player.inventory.slots[idx] = item
+            return True
+    return False
+
+
+def _roll_enemy_drops(player: Character, enemy: Character) -> list[str]:
+    """
+    Разыгрывает трофеи после победы в PvE:
+    - Зелье из сумки врага выпадает с шансом 30% (Печать Мастера не выпадает — её можно только украсть).
+    - Оружие из рук врага выпадает с шансом 10% (с оставшейся прочностью).
+    """
+    drops: list[str] = []
+
+    for slot_item in enemy.inventory.slots:
+        if slot_item is not None and slot_item.item_id == "healing_potion":
+            if random.randint(1, 100) <= 30 and _add_item_to_free_slot(player, slot_item):
+                drops.append(f"• <b>{slot_item.name}</b>")
+
+    if isinstance(enemy.hands, Weapon) and enemy.hands.durability > 0:
+        if random.randint(1, 100) <= 10 and _add_item_to_free_slot(player, enemy.hands):
+            drops.append(f"• <b>{enemy.hands.name}</b> ({enemy.hands.durability}/{enemy.hands.max_durability})")
+
+    return drops
 
 
 async def send_steps_sequentially(chat_id: int, bot: Bot, steps: list[str]) -> None:
@@ -56,7 +91,7 @@ async def send_steps_sequentially(chat_id: int, bot: Bot, steps: list[str]) -> N
 
 
 async def handle_pve_victory(chat_id: int, bot: Bot, db: Database, user_id: int, battle: dict[str, Any]) -> None:
-    """Обрабатывает победу игрока в PvE: начисляет опыт и золото, проводит платное лечение и сохраняет прогресс."""
+    """Обрабатывает победу игрока в PvE: начисляет опыт и золото, разыгрывает трофеи и лечит героя."""
     player: Character = battle["player"]
     enemy: Character = battle["enemy"]
 
@@ -67,18 +102,20 @@ async def handle_pve_victory(chat_id: int, bot: Bot, db: Database, user_id: int,
     gold_reward = 100 + player.lvl * 10
     player.inventory.currency += gold_reward
     healed_hp, spent_gold = player.heal_after_battle()
+    drops = _roll_enemy_drops(player, enemy)
 
     await db.save_player(user_id, player)
 
     lvl_up_text = format_level_up_table(player, old_lvl, gains)
     heal_text = format_heal_notice(player, healed_hp, spent_gold)
+    drops_text = "\n\n<b>Получены трофеи:</b>\n" + "\n".join(drops) if drops else ""
 
     await bot.send_message(
         chat_id,
         f"<b>{BATTLE_LINE}\n        ПОБЕДА!\n{BATTLE_LINE}</b>\n\n"
         f"<b>{enemy.name}</b> ({enemy.unit_class}) повержен!\n"
         f"Получено опыта: +{battle['exp']}\n"
-        f"Награда: +{gold_reward} золота{lvl_up_text}",
+        f"Награда: +{gold_reward} золота{drops_text}{lvl_up_text}",
         parse_mode="HTML",
     )
 
@@ -111,7 +148,7 @@ async def finish_pve_turn_after_enemy(
 
     await send_steps_sequentially(chat_id, bot, prefix_steps)
 
-    enemy_steps = attack_steps(enemy, player)
+    enemy_steps = attack_steps(enemy, player, turn_number=battle["turn"])
     await send_steps_sequentially(chat_id, bot, enemy_steps)
 
     battle["exp"] += 2
@@ -142,7 +179,7 @@ async def finish_pve_turn_after_enemy(
     await bot.send_message(
         chat_id,
         format_battle_hud(player, enemy, "Раунд завершён. Твой ход:"),
-        reply_markup=battle_kb(can_use_ranged_shot(player)),
+        reply_markup=battle_kb(can_use_ranged_shot(player), is_sniper_ranged(player)),
         parse_mode="HTML",
     )
 
@@ -163,13 +200,14 @@ async def start_pve(callback: CallbackQuery, db: Database) -> None:
         "player": player,
         "enemy": enemy,
         "exp": 0,
+        "turn": 0,
         "inv_action": False,
     }
 
     banner = f"<b>{BATTLE_LINE}\n      НАЧАЛО БОЯ\n{BATTLE_LINE}</b>\n\n"
     await callback.message.edit_text(
         banner + format_battle_hud(player, enemy, "Твой ход:"),
-        reply_markup=battle_kb(can_use_ranged_shot(player)),
+        reply_markup=battle_kb(can_use_ranged_shot(player), is_sniper_ranged(player)),
         parse_mode="HTML",
     )
     await callback.answer()
@@ -191,8 +229,9 @@ async def pve_attack(callback: CallbackQuery, db: Database) -> None:
     player: Character = battle["player"]
     enemy: Character = battle["enemy"]
 
+    battle["turn"] += 1
     ranged_shot = callback.data == "pve:ranged"
-    player_steps = attack_steps(player, enemy, ranged_shot=ranged_shot)
+    player_steps = attack_steps(player, enemy, ranged_shot=ranged_shot, turn_number=battle["turn"])
     battle["exp"] += 10
 
     if enemy.health <= 0:
@@ -251,7 +290,7 @@ async def pve_analyze(callback: CallbackQuery) -> None:
 
     await callback.message.edit_text(
         format_battle_hud(p, e, analysis),
-        reply_markup=battle_kb(can_use_ranged_shot(p)),
+        reply_markup=battle_kb(can_use_ranged_shot(p), is_sniper_ranged(p)),
         parse_mode="HTML",
     )
     await callback.answer()

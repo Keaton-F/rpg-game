@@ -190,3 +190,40 @@ async def admin_change_gold(message: Message, db: Database) -> None:
         f"Текущий баланс: <b>{target_player.inventory.currency}</b>.",
         parse_mode="HTML",
     )
+
+
+@router.message(Command("lvl"))
+async def admin_set_level(message: Message, db: Database) -> None:
+    """Устанавливает указанный уровень игроку (например: /lvl @user 30)."""
+    if not message.from_user or not message.text or not is_admin(message.from_user.id):
+        return
+
+    parts = message.text.split()
+    if len(parts) != 3 or not parts[2].isdigit():
+        await message.answer("Формат: <code>/lvl @username уровень</code>", parse_mode="HTML")
+        return
+
+    _, target_username, lvl_str = parts
+    target_lvl = int(lvl_str)
+    if not (1 <= target_lvl <= 50):
+        await message.answer("Уровень должен быть от 1 до 50.")
+        return
+
+    target_id, target_player = await db.load_player_by_username(target_username)
+    if not target_player or not target_id:
+        await message.answer(f"Игрок {target_username} не найден в базе.")
+        return
+
+    if target_id in ACTIVE_PVP or target_id in ACTIVE_BATTLES:
+        await message.answer("Игрок сейчас в бою. Дождись окончания сражения.")
+        return
+
+    while target_player.lvl < target_lvl:
+        target_player.level_up()
+    target_player.health = target_player.max_health
+    await db.save_player(target_id, target_player)
+
+    await message.answer(
+        f"Уровень персонажа <b>{target_player.name}</b> ({target_username}) поднят до <b>{target_player.lvl}</b>!",
+        parse_mode="HTML",
+    )

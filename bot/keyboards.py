@@ -1,6 +1,6 @@
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 
-from src.characters import BASE_CHARACTER_CLASSES
+from src.characters import BASE_CHARACTER_CLASSES, PROMOTED_CHARACTER_CLASSES
 from src.guide_data import STAT_DESCRIPTIONS, WEAPON_CATEGORIES_DATA
 from src.items import Weapon
 
@@ -47,10 +47,13 @@ def back_to_menu_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[InlineKeyboardButton(text="В меню", callback_data="menu")]])
 
 
-def battle_kb(can_ranged_shot: bool = False) -> InlineKeyboardMarkup:
-    attack_row = [InlineKeyboardButton(text="Удар", callback_data="pve:attack")]
-    if can_ranged_shot:
-        attack_row.append(InlineKeyboardButton(text="Выстрел", callback_data="pve:ranged"))
+def battle_kb(can_ranged_shot: bool = False, sniper_only_ranged: bool = False) -> InlineKeyboardMarkup:
+    if sniper_only_ranged:
+        attack_row = [InlineKeyboardButton(text="Выстрел", callback_data="pve:ranged")]
+    else:
+        attack_row = [InlineKeyboardButton(text="Удар", callback_data="pve:attack")]
+        if can_ranged_shot:
+            attack_row.append(InlineKeyboardButton(text="Выстрел", callback_data="pve:ranged"))
     attack_row.append(InlineKeyboardButton(text="Инвентарь", callback_data="inv:open"))
 
     return InlineKeyboardMarkup(
@@ -126,9 +129,24 @@ def guide_menu_kb() -> InlineKeyboardMarkup:
 
 
 def guide_classes_kb() -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру выбора категории классов (Базовые / Продвинутые)."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(text="Базовые классы", callback_data="guide:tier:base"),
+                InlineKeyboardButton(text="Продвинутые классы", callback_data="guide:tier:promoted"),
+            ],
+            [InlineKeyboardButton(text="Назад", callback_data="guide")],
+        ]
+    )
+
+
+def guide_classes_list_kb(tier: str = "base") -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру со списком классов выбранного ранга."""
+    source = PROMOTED_CHARACTER_CLASSES if tier == "promoted" else BASE_CHARACTER_CLASSES
     buttons = []
     row = []
-    for class_key, class_cls in BASE_CHARACTER_CLASSES.items():
+    for class_key, class_cls in source.items():
         ru_name = class_cls("").unit_class
         row.append(InlineKeyboardButton(text=ru_name, callback_data=f"guide:class:{class_key}"))
         if len(row) == 2:
@@ -136,7 +154,7 @@ def guide_classes_kb() -> InlineKeyboardMarkup:
             row = []
     if row:
         buttons.append(row)
-    buttons.append([InlineKeyboardButton(text="Назад", callback_data="guide")])
+    buttons.append([InlineKeyboardButton(text="Назад", callback_data="guide:classes")])
     return InlineKeyboardMarkup(inline_keyboard=buttons)
 
 
@@ -199,5 +217,29 @@ def weapon_cat_details_kb() -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [InlineKeyboardButton(text="Назад к категориям оружия", callback_data="guide:weapons")],
+        ]
+    )
+
+
+def promotion_choices_kb(slot_index: int, target_keys: list[str]) -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру выбора одного из доступных продвинутых классов."""
+    buttons = []
+    for key in target_keys:
+        ru_name = PROMOTED_CHARACTER_CLASSES[key]("").unit_class
+        buttons.append([InlineKeyboardButton(text=ru_name, callback_data=f"promote:preview:{slot_index}:{key}")])
+    buttons.append([InlineKeyboardButton(text="Отмена", callback_data="inv:open")])
+    return InlineKeyboardMarkup(inline_keyboard=buttons)
+
+
+def promotion_confirm_kb(slot_index: int, target_key: str) -> InlineKeyboardMarkup:
+    """Возвращает клавиатуру подтверждения перехода в выбранный продвинутый класс."""
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text="Подтвердить возвышение", callback_data=f"promote:confirm:{slot_index}:{target_key}"
+                )
+            ],
+            [InlineKeyboardButton(text="Назад к выбору", callback_data=f"inv:use:{slot_index}")],
         ]
     )

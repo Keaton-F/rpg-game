@@ -132,6 +132,7 @@ async def respond_duel(message: Message, db: Database) -> None:
         "p1": p1,
         "p2": p2,
         "turn": first_turn,
+        "turn_count": 0,
         "exp": {challenger_id: 0, target_id: 0},
         "in_inventory": False,
         "inv_action": False,

@@ -43,11 +43,15 @@ async def pvp_attack(message: Message, db: Database) -> None:
     attacker, defender, enemy_id = get_duel_actors(duel, user_id)
 
     is_ranged_cmd = message.text.lower() == "выстрел"
-    if is_ranged_cmd and not (attacker.__class__.__name__ == "Archer" and attacker.has_ranged_weapon):
-        await message.reply("Команда <b>выстрел</b> доступна только Лучнику с луком в руках.", parse_mode="HTML")
+    can_ranged_cmd = attacker.__class__.__name__ in {"Archer", "Sniper"} and attacker.has_ranged_weapon
+    if is_ranged_cmd and not can_ranged_cmd:
+        await message.reply(
+            "Команда <b>выстрел</b> доступна только Лучнику и Снайперу с луком в руках.", parse_mode="HTML"
+        )
         return
 
-    steps = attack_steps(attacker, defender, ranged_shot=is_ranged_cmd)
+    duel["turn_count"] = duel.get("turn_count", 0) + 1
+    steps = attack_steps(attacker, defender, ranged_shot=is_ranged_cmd, turn_number=duel["turn_count"], is_pvp=True)
     duel["exp"][user_id] += 10
 
     for step in steps:
